@@ -10,6 +10,7 @@ const { parseMidi } = load('midi')
 const { parseMusicXml } = load('musicxml')
 const { buildClock } = load('model')
 const { Transport, timeline, NoteWindow } = load('transport')
+const { groupAttacks, WaitJudge, PerformanceJudge, noteHand } = load('follow')
 const track = data => Buffer.concat([Buffer.from('MTrk'), Buffer.from([0,0,data.length >> 8,data.length & 255]), Buffer.from(data)])
 const midi = Buffer.concat([
   Buffer.from('MThd'), Buffer.from([0,0,0,6,0,1,0,2,1,224]),
@@ -112,6 +113,48 @@ const tests = {
       assert.equal(transport.position,.26)
       assert.ok(cleared>=3)
     } finally { transport.stop() }
+  },
+  'XML attacks remain separate; MIDI offset groups are bounded and same pitches reattack': () => {
+    const base=timeline(parseMidi(midi))[0]
+    const notes=[0,.016,.047,.05].map((onset,id)=>({...base,id,onset,pitch:[60,64,67,67][id]}))
+    assert.deepEqual(groupAttacks(notes,'musicxml').map(g=>g.notes.length),[1,1,1,1])
+    assert.deepEqual(groupAttacks(notes,'midi').map(g=>g.notes.length),[2,1,1])
+    assert.equal(noteHand(parseMidi(midi),base,{}),'unassigned')
+    assert.equal(noteHand(parseMidi(midi),base,{'1:0':'left'}),'left')
+  },
+  'wait chords require bounded held attacks; wrong notes retry and ties do not reattack': () => {
+    const notes=timeline(parseMidi(midi))
+    const judge=new WaitJudge(notes,'midi')
+    judge.reset(0,10)
+    assert.equal(judge.press(60,100,10),'ignored')
+    assert.equal(judge.press(65,100,11),'wrong')
+    assert.equal(judge.press(60,110,12),'partial')
+    assert.equal(judge.press(64,290,13),'partial')
+    judge.onRelease(64)
+    assert.equal(judge.press(60,300,14),'partial')
+    assert.equal(judge.press(64,340,15),'complete')
+    assert.equal(judge.target.onset,.25)
+    assert.equal(judge.press(60,350,15),'ignored')
+    assert.equal(judge.press(60,400,16),'complete')
+    assert.equal(judge.target,undefined)
+    const score=parseMusicXml(xml)
+    const tied=timeline(score).filter(n=>n.pitch===69)
+    assert.equal(tied[0].tied.length,1)
+    assert.equal(groupAttacks(tied,'musicxml').length,3)
+  },
+  'real-time repeated notes have distinct slots, extra notes cannot claim matched slots, and expiry records misses': () => {
+    const example=timeline(parseMidi(midi))[0]
+    const notes=[0,.08,.16,.5].map((onset,id)=>({...example,id,onset,pitch:id===3?65:60}))
+    const judge=new PerformanceJudge(notes,1.5)
+    judge.reset(0,.8,1)
+    assert.equal(judge.press(60,.014,2),'correct')
+    assert.equal(judge.press(60,.03,3),'extra')
+    assert.equal(judge.press(60,.075,4),'correct')
+    assert.equal(judge.press(60,.076,4),'ignored')
+    assert.equal(judge.advance(.31).id,2)
+    assert.equal(judge.press(62,.49,5),'wrong')
+    assert.equal(judge.press(65,.57,6),'correct')
+    assert.deepEqual([...judge.marks],[[0,'correct'],[1,'correct'],[2,'missed'],[3,'correct']])
   }
 }
 module.exports={tests,load,midi,xml}

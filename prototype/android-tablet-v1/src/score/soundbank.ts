@@ -46,6 +46,8 @@ export class PianoAudio implements ScoreAudio {
   private readonly voices = new Set<Voice>()
   private readonly live = new Map<number,Voice>()
   private readonly queued = new Map<number,number>()
+  private readonly sustained = new Set<number>()
+  private damper = false
   private token = 0
   private bytes = 0
   private volume = 0.7
@@ -163,7 +165,7 @@ export class PianoAudio implements ScoreAudio {
   }
   async inputOn(pitch:number,velocity:number) {
     if (!this.sampler || !this.context) return
-    this.inputOff(pitch)
+    this.releaseInput(pitch)
     const queued = ++this.token
     this.queued.set(pitch,queued)
     try {
@@ -180,11 +182,20 @@ export class PianoAudio implements ScoreAudio {
   }
   inputOff(pitch:number) {
     this.queued.delete(pitch)
+    if (this.damper) {if (this.live.has(pitch)) this.sustained.add(pitch);return}
+    this.releaseInput(pitch)
+  }
+  private releaseInput(pitch:number) {
+    this.sustained.delete(pitch)
     const voice = this.live.get(pitch)
     if (voice && this.context) {
       this.live.delete(pitch)
       this.release(voice,this.context.currentTime+.003)
     }
+  }
+  setPedal(value:number) {
+    this.damper=value>=64
+    if (!this.damper) for (const pitch of this.sustained) this.releaseInput(pitch)
   }
   click(at: number, accented: boolean) {
     if (!this.context || !this.master) return
@@ -208,6 +219,8 @@ export class PianoAudio implements ScoreAudio {
     for (const voice of this.voices) this.kill(voice)
     this.live.clear()
     this.queued.clear()
+    this.sustained.clear()
+    this.damper=false
   }
   dispose() {
     this.disposed = true

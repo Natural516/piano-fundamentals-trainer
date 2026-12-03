@@ -75,6 +75,7 @@ export class Transport {
   audible: (event: Attack) => boolean = () => true
   visualChange: () => void = () => undefined
   audioError: () => void = () => undefined
+  completed: (loop: boolean) => void = () => undefined
 
   constructor(readonly score: Score, private readonly audio: ScoreAudio) {
     this.attacks = timeline(score)
@@ -210,9 +211,12 @@ export class Transport {
       const isTarget = boundary < this.options.end
       this.pause(limit)
       if (isTarget) this.boundaryReached()
-      else if (this.options.loop) {
-        this.stop()
-        void this.play().catch(()=>this.audioError())
+      else {
+        this.completed(this.options.loop)
+        if (this.options.loop) {
+          this.stop()
+          void this.play().catch(()=>this.audioError())
+        }
       }
     }
   }

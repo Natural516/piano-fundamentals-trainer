@@ -42,6 +42,10 @@
 .score-slider input[type=range] {flex:1;min-width:2rem;min-height:1.4rem;accent-color:var(--score-accent);padding:0}
 .score-slider output {font-variant-numeric:tabular-nums;min-width:2.1em;text-align:right}
 .score-page [role=alert],.score-player [role=alert] {color:#ffadad}
+.score-assignment {display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.3rem 0}
+.score-feedback {font-weight:650;color:#ffd182}
+.score-feedback[data-result=correct] {color:#85dbbc}
+.score-feedback[data-result=wrong],.score-feedback[data-result=extra],.score-feedback[data-result=missed] {color:#ffadad}
 @media(max-width:650px) {
   .score-top h1 {flex:1 1 auto}
   .score-transport button,.score-top button {padding:.35rem .5rem;font-size:.84rem}

@@ -4054,7 +4054,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
 
   const content = (() => {
     switch (screen) {
-      case 'score-practice': return <ScorePractice onBack={() => navigate('practice')} />
+      case 'score-practice': return <ScorePractice onBack={() => navigate('practice')} midi={runtime} onMidiSetup={() => openAuxiliary('midi')} />
       case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
       case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
       case 'tools': return <ToolsHubScreen theme={activeTheme} />

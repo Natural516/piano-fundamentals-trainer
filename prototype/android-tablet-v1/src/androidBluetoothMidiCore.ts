@@ -148,7 +148,7 @@ export class AndroidMidiInputRouter {
   private eventId = 0
   private activeSourceValue: AndroidMidiInputSource
   private lastAcceptedEventValue: SightReadingMidiEvent | null = null
-  private readonly observers = new Set<(event: SightReadingMidiEvent) => void>()
+  private readonly observers = new Set<(event: SightReadingMidiEvent, payload: Readonly<RoutedMidiPayload>) => void>()
 
   constructor(
     private readonly clock: Clock,
@@ -172,7 +172,7 @@ export class AndroidMidiInputRouter {
    * Observe the already-normalized application event stream. The primary sink
    * remains authoritative; observers cannot alter routing, identity or timing.
    */
-  subscribe(observer: (event: SightReadingMidiEvent) => void): () => void {
+  subscribe(observer: (event: SightReadingMidiEvent, payload: Readonly<RoutedMidiPayload>) => void): () => void {
     this.observers.add(observer)
     return () => { this.observers.delete(observer) }
   }
@@ -203,7 +203,7 @@ export class AndroidMidiInputRouter {
     })
     this.lastAcceptedEventValue = event
     this.sink(event)
-    for (const observer of this.observers) observer(event)
+    for (const observer of this.observers) observer(event, payload)
     return event
   }
 }
