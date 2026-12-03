@@ -1,0 +1,48 @@
+.score-page,.score-player {
+  --score-bg:#111823;--score-panel:#1a2534;--score-line:#394b61;--score-text:#f2f5fa;
+  --score-muted:#aab9cd;--score-accent:#85dbbc;
+  position:fixed;inset:0;z-index:5;background:var(--score-bg);color:var(--score-text);
+  display:flex;flex-direction:column;box-sizing:border-box;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.score-page button,.score-player button,.score-page input,.score-player input,.score-page select,.score-player select {
+  font:inherit;color:inherit;background:var(--score-panel);border:1px solid var(--score-line);border-radius:9px;
+  padding:.44rem .68rem;min-height:2.25rem;
+}
+.score-page button,.score-player button {cursor:pointer}
+.score-page button:disabled,.score-player button:disabled {opacity:.48;cursor:default}
+.score-page button:focus-visible,.score-player button:focus-visible {outline:2px solid var(--score-accent);outline-offset:2px}
+.score-page .score-primary,.score-player .score-primary,.score-player button[aria-pressed=true] {background:var(--score-accent);color:#102922;border-color:var(--score-accent)}
+.score-top {display:flex;align-items:center;gap:.75rem;padding:.55rem max(12px,2vw);border-bottom:1px solid var(--score-line);flex-wrap:wrap}
+.score-top h1 {font-size:clamp(1rem,2vw,1.45rem);line-height:1.15;min-width:0;flex:1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score-panel {overflow:auto;width:min(100%,76rem);box-sizing:border-box;margin:0 auto;padding:.8rem clamp(10px,3vw,30px) 2rem}
+.score-panel p,.score-transport-facts {color:var(--score-muted)}
+.score-actions {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.score-field {display:grid;gap:.35rem;margin:.8rem 0;max-width:38rem}
+.score-list {list-style:none;padding:0;display:grid;gap:.4rem}
+.score-list li {display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--score-line);padding:.5rem 0}
+.score-page .score-work {display:flex;flex:1 1 20rem;min-width:0;align-items:flex-start;flex-direction:column;padding:.55rem .8rem;text-align:left}
+.score-work strong {overflow-wrap:anywhere}
+.score-work span {color:var(--score-muted);font-size:.86rem}
+.score-confirm {background:var(--score-panel);border:1px solid var(--score-line);padding:.7rem;border-radius:10px;margin:.6rem 0}
+.score-confirm button {margin:.3rem .35rem .3rem 0}
+.score-stage {position:relative;flex:1;min-height:0;overflow:hidden}
+.score-waterfall {display:block;width:100%;height:100%}
+.score-sheet-scroll {position:relative;overflow:auto;background:#fff;color:#172331;width:100%;height:100%}
+.score-sheet-scroll p {padding:.6rem 1rem}
+.score-sheet-body {width:100%;min-height:100%;cursor:crosshair}
+.score-sheet-cursor {position:absolute;background:#febc48bb;width:3px;height:5rem;pointer-events:none;border-radius:2px}
+.score-sheet-body [data-score-mark=current] path,.score-sheet-body path[data-score-mark=current] {fill:#996100!important;stroke:#996100!important}
+.score-sheet-body [data-score-mark=correct] path,.score-sheet-body path[data-score-mark=correct] {fill:#087548!important;stroke:#087548!important}
+.score-sheet-body [data-score-mark=missed] path,.score-sheet-body path[data-score-mark=missed] {fill:#af2331!important;stroke:#af2331!important;stroke-dasharray:2 1}
+.score-controls {position:absolute;right:0;top:0;bottom:0;width:min(27rem,85%);overflow:auto;
+  display:flex;flex-direction:column;gap:.55rem;padding:.55rem .75rem;background:var(--score-panel);box-shadow:0 0 18px #0005}
+.score-transport {display:grid;gap:.4rem;padding:.45rem max(12px,2vw);border-top:1px solid var(--score-line)}
+.score-slider {display:flex;align-items:center;gap:.45rem;min-width:0;min-height:1.4rem}
+.score-slider input[type=range] {flex:1;min-width:2rem;min-height:1.4rem;accent-color:var(--score-accent);padding:0}
+.score-slider output {font-variant-numeric:tabular-nums;min-width:2.1em;text-align:right}
+.score-page [role=alert],.score-player [role=alert] {color:#ffadad}
+@media(max-width:650px) {
+  .score-top h1 {flex:1 1 auto}
+  .score-transport button,.score-top button {padding:.35rem .5rem;font-size:.84rem}
+}

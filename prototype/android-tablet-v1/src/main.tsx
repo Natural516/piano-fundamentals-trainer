@@ -1,5 +1,6 @@
 import { Component, StrictMode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ScorePractice } from './score/ScorePractice'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { MusicStaffRenderer as BaseMusicStaffRenderer } from '../../../src/shared/musicNotation/MusicStaffRenderer'
@@ -156,6 +157,7 @@ declare const __ANDROID_VERSION_NAME__: string
 type ScreenId =
   | 'home'
   | 'practice'
+  | 'score-practice'
   | 'tools'
   | 'chord-query-tool'
   | 'scale-key-signature-tool'
@@ -467,6 +469,7 @@ function navigate(screen: ScreenId): void {
 function readScreen(): ScreenId {
   const value = window.location.hash.replace(/^#\/?/, '') as ScreenId
   if (__QA_BUILD__ && value === 'update') return 'settings'
+  if (value === 'score-practice' && (__QA_BUILD__ || import.meta.env.DEV)) return value
   return screens.some((screen) => screen.id === value) ? value : 'home'
 }
 
@@ -858,6 +861,7 @@ function PracticeHubScreen({
             </> : <Icon name="chevron" />}
           </button>
         </div>
+        {(__QA_BUILD__ || import.meta.env.DEV) && <button className="secondary-action score-hub-entry" type="button" onClick={() => navigate('score-practice')}>{t('scorePractice:title')}</button>}
       </section>
     </ProductFrame>
   )
@@ -3948,6 +3952,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
       }
 
       const parentScreen: Partial<Record<ScreenId, ScreenId>> = {
+        'score-practice': 'practice',
         'sight-ready': 'practice',
         'sight-result': 'practice',
         'sight-report-detail': 'history',
@@ -4049,6 +4054,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
 
   const content = (() => {
     switch (screen) {
+      case 'score-practice': return <ScorePractice onBack={() => navigate('practice')} />
       case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
       case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
       case 'tools': return <ToolsHubScreen theme={activeTheme} />
