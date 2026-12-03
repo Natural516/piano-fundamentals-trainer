@@ -11,7 +11,8 @@ const web = 'prototype/android-tablet-v1/src/'
 const activity = native + 'MainActivity.java'
 const edits = {
   [activity]: '9f6bb9b4816fd93b135bcfa3ccf0ed35d8c30a0ed7fff5694af928749e9796de',
-  [web+'main.tsx']: '313bfd76f9787c231ed307142d01267fabffd432d56e4f7158afae4012429ccc',
+  [web+'main.tsx']: '5346c71d3d8c416c64f48311fdee3e48e6b0bc6bb2d3f766eb8fd14266d2a62c',
+  [web+'styles.css']: '3442c8b1dccb26f19a2ffbe9cea44fc1fccea1c88e4d1ea07c63b950f58d2eea',
   [native+'AndroidBluetoothMidiPlugin.kt']: '0f6476ed1993fa04fac06d7d1a83f461c664bd2d74626e3d6ffdee547725ddf7',
   [web+'androidBluetoothMidiCore.ts']: '09f023240d3939600e220ef5cf423b3963da1bc678718eae11ee447d9e6008e4',
   [web+'localization/localizationService.ts']: '2aa424ff3cee797df9ee7c6031b1584b7bedfa4a99f6796027fc2da9f4fd2264',
@@ -24,7 +25,7 @@ const nativeAdditions = {
   [native+'ScoreLibraryPlugin.kt']: '73f514496da07fa96974667972f390a6b8604e188ff0e839e65ec86cad3fc35c',
   [native+'ScoreSoundbankPlugin.kt']: '14fbbaaca988ac54657898da6f3a9944dbc14e0623878085ccc96b6b1e97db81'
 }
-const webAdditions = ['ScorePractice.tsx', 'chrome.tsx', 'coach.ts', 'follow.ts', 'library.ts', 'midi.ts',
+const webAdditions = ['ScorePractice.tsx', 'PianoSounds.tsx', 'chrome.tsx', 'coach.ts', 'follow.ts', 'library.ts', 'midi.ts',
   'model.ts', 'musicxml.ts', 'resources.ts', 'score.css', 'soundbank.ts', 'transport.ts', 'visuals.tsx'
 ].map(file => web+'score/'+file)
 const exclusions = [...Object.keys(edits), ...Object.keys(nativeAdditions), ...webAdditions].map(file => ':(exclude)' + file)

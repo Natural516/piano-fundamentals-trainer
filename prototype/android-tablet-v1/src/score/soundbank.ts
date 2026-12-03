@@ -1,8 +1,9 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { Preferences } from '@capacitor/preferences'
 import type { Attack, ScoreAudio } from './transport'
 
 export interface Anchor { root: number; keyLow: number; keyHigh: number; low: number; high: number; path: string }
-export interface BankManifest { name: string; version: string; author: string; license: string; anchors: Anchor[] }
+export interface BankManifest { name: string; version: string; author: string; license: string; anchors: Anchor[]; files?: Array<{bytes:number}> }
 export interface BankState { installed: boolean; manifest?: BankManifest; directory?: string; cancelled?: boolean }
 export interface BankProgress { stage: string; received: number; total: number; bytesPerSecond: number }
 export const soundbank = registerPlugin<{
@@ -18,6 +19,14 @@ export const soundbank = registerPlugin<{
   addListener(name:'bankProgress', callback:(event:BankProgress)=>void): Promise<PluginListenerHandle>
   addListener(name:'focusLost', callback:()=>void): Promise<PluginListenerHandle>
 }>('ScoreSoundbank')
+
+const midiSoundPreference = 'pft.audio.midiPiano'
+export const defaultPianoVolume = .85
+export const pianoMasterGain = (volume: number) => 10 ** (9 / 20) * Math.max(0, Math.min(1, volume)) ** 1.7
+export const pianoAudioPreferences = {
+  async readMidiSound() { return (await Preferences.get({key:midiSoundPreference})).value === 'true' },
+  async writeMidiSound(enabled: boolean) { await Preferences.set({key:midiSoundPreference,value:String(enabled)}) }
+}
 
 export function createSampleIndex(anchors: Anchor[]) {
   const index = new Map<number, Anchor>()
@@ -50,7 +59,7 @@ export class PianoAudio implements ScoreAudio {
   private damper = false
   private token = 0
   private bytes = 0
-  private volume = 0.7
+  private volume = defaultPianoVolume
   private disposed = false
   private sampler: ReturnType<typeof createSampleIndex> | null = null
   private directory = ''
@@ -69,13 +78,22 @@ export class PianoAudio implements ScoreAudio {
     if (!this.context) {
       this.context = new AudioContext({latencyHint:'interactive'})
       this.master = this.context.createGain()
-      this.master.gain.value = this.volume
+      this.master.gain.value = pianoMasterGain(this.volume)
       const limiter = this.context.createDynamicsCompressor()
-      limiter.threshold.value = -6
-      limiter.knee.value = 3
-      limiter.ratio.value = 16
+      limiter.threshold.value = -4
+      limiter.knee.value = 0
+      limiter.ratio.value = 20
       limiter.attack.value = 0.003
-      this.master.connect(limiter).connect(this.context.destination)
+      limiter.release.value = 0.075
+      // A safety ceiling for overloads above the compressor's look-ahead range.
+      // It is exactly unity over the normal operating range.
+      const safety = this.context.createWaveShaper()
+      const knee=10**(-2.4/20), ceiling=10**(-1.5/20)
+      safety.curve=Float32Array.from({length:4097},(_,i)=>{
+        const input=i/2048-1, absolute=Math.abs(input)
+        return absolute<=knee?input:Math.sign(input)*(knee+(ceiling-knee)*Math.tanh((absolute-knee)/(ceiling-knee)))
+      })
+      this.master.connect(limiter).connect(safety).connect(this.context.destination)
     }
     const resume = this.context.resume()
     const { granted } = await soundbank.requestFocus()
@@ -84,7 +102,7 @@ export class PianoAudio implements ScoreAudio {
   }
   setVolume(volume: number) {
     this.volume = Math.max(0, Math.min(1,volume))
-    if (this.master && this.context) this.master.gain.setTargetAtTime(this.volume,this.context.currentTime,0.015)
+    if (this.master && this.context) this.master.gain.setTargetAtTime(pianoMasterGain(this.volume),this.context.currentTime,0.015)
   }
   private async load(path: string) {
     const cached = this.buffers.get(path)
@@ -202,7 +220,7 @@ export class PianoAudio implements ScoreAudio {
     const when = this.audioTime(at)
     const node = this.context.createOscillator(), gain = this.context.createGain()
     node.frequency.value = accented ? 1550 : 1000
-    gain.gain.setValueAtTime(.09,when)
+    gain.gain.setValueAtTime(accented?.027:.022,when)
     gain.gain.exponentialRampToValueAtTime(.001,when+.04)
     node.connect(gain).connect(this.master)
     this.track(node,gain,at+.045,false)

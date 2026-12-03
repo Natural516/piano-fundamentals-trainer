@@ -3,10 +3,14 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { chromium, expect } = require('@playwright/test')
 const { xml } = require('./score-practice-test.cjs')
+const staffAttributes='<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
+const quarter=(step,octave,staff)=>`<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>1</duration><voice>${staff}</voice><type>quarter</type><staff>${staff}</staff></note>`
+const rest=staff=>`<note><rest/><duration>4</duration><voice>${staff}</voice><type>whole</type><staff>${staff}</staff></note>`
 const longScore = `<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${
-  Array.from({length:36},(_,index)=>`<measure number="${index+1}">${index===0?'<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>':''}${
-    ['C','D','E','F'].map(step=>`<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>`).join('')
-  }</measure>`).join('')
+  Array.from({length:36},(_,index)=>{
+    const played=['C','D','E','F'].map(step=>quarter(step,index%2===0?3:4,index%2===0?2:1)).join('')
+    return `<measure number="${index+1}">${index===0?staffAttributes:''}${index%2===0?rest(1):played}<backup><duration>4</duration></backup>${index%2===0?played:rest(2)}</measure>`
+  }).join('')
 }</part></score-partwise>`
 const bank = process.argv[2] && path.resolve(process.argv[2])
 const captures = process.env.SCORE_SCREENSHOTS
@@ -17,6 +21,7 @@ const entry = [
   "import { initReactI18next } from 'react-i18next'",
   "import { createInstance } from 'i18next'",
   "import { ScorePractice } from '/src/score/ScorePractice.tsx'",
+  "import { PianoSounds } from '/src/score/PianoSounds.tsx'",
   "import { scorePracticeResources } from '/src/score/resources.ts'",
   "import { applyThemeDefinition, resolveTheme } from '/src/theme/themeRegistry.ts'",
   "import '/src/styles.css'",
@@ -24,7 +29,8 @@ const entry = [
   "await i18n.init({lng:'en',fallbackLng:false,resources:{en:{scorePractice:scorePracticeResources.en},'zh-CN':{scorePractice:scorePracticeResources['zh-CN']}}})",
   "window.setScoreTestAppearance=(theme,locale)=>{applyThemeDefinition(document.documentElement,resolveTheme(theme));return i18n.changeLanguage(locale)}",
   "await window.setScoreTestAppearance('light','en')",
-  "createRoot(document.getElementById('score-test-root')).render(React.createElement(ScorePractice,{onBack(){},midi:window.scoreTestMidi}))"
+  "function Fixture(){const [settings,setSettings]=React.useState(false);return React.createElement(React.Fragment,null,React.createElement('div',{hidden:settings},React.createElement(ScorePractice,{onBack(){},midi:window.scoreTestMidi,suspended:settings,onPianoSounds:()=>setSettings(true)})),settings&&React.createElement(PianoSounds,{onBack:()=>setSettings(false)}))}",
+  "createRoot(document.getElementById('score-test-root')).render(React.createElement(Fixture))"
 ].join('\n')
 const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,"></head><body><div id="score-test-root"></div>
@@ -58,7 +64,7 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
     const page=await browser.newPage({viewport:{width:1130,height:710}})
     page.on('pageerror',error=>errors.push(error.message))
     page.on('console',message=>{if(message.type()==='error')console.error(message.text())})
-    const work={id:'test',title:'Counterpoint exercise',filename:'test.musicxml',composer:'Test author',format:'musicxml',seconds:8,importedAt:1}
+    const work={id:'test',title:'Counterpoint exercise',filename:'test.musicxml',composer:'Test author',format:'musicxml',seconds:8,importedAt:1,settings:{speed:1.5,mode:'performance',volume:.42}}
     const manifest=bank?JSON.parse(fs.readFileSync(path.join(bank,'manifest.json'),'utf8')):null
     await page.addInitScript(({work, data, longData, manifest})=>{
       let eventId=0
@@ -83,15 +89,16 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
       window.Capacitor = {
         convertFileSrc: p=>p,
         PluginHeaders:[
-          {name:'ScoreLibrary',methods:['list','read','update','pick'].map(name=>({name,rtype:'promise'}))},
+          {name:'ScoreLibrary',methods:['list','read','update','pick','finish'].map(name=>({name,rtype:'promise'}))},
           {name:'ScoreSoundbank',methods:['status','requestFocus','releaseFocus','addListener','removeListener'].map(name=>({name,rtype:'promise'}))}
         ],
         nativePromise: async (_plugin,method,options)=>{
           if(method==='list')return {items:fixture==='empty'?[]:[work]}
-          if(method==='pick')return {items:[{filename:'Broken score.musicxml',format:'musicxml',error:'badXml'}]}
+          if(method==='pick')return {items:[fixture==='import'?{filename:'Counterpoint exercise.musicxml',format:'musicxml',token:'fixture'}:{filename:'Broken score.musicxml',format:'musicxml',error:'badXml'}]}
+          if(method==='finish')return work
           if(method==='read')return {data:fixture==='long-score'?longData:data}
-          if(method==='update'){Object.assign(work,options.data);return work}
-          if(method==='status')return manifest?{installed:true,manifest,directory:'/__score_bank__'}:{installed:false}
+          if(method==='update'){Object.assign(work,options.data);window.scoreSavedSettings=work.settings;return work}
+          if(method==='status')return manifest&&fixture!=='no-bank'?{installed:true,manifest,directory:'/__score_bank__'}:{installed:false}
           if(method==='requestFocus')return {granted:true}
         },
         nativeCallback:()=>Promise.resolve('fixture-listener')
@@ -100,20 +107,25 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
     await page.goto(server.resolvedUrls.local[0]+'score-test',{waitUntil:'networkidle'})
     const capture=async (name)=>{if(captures)await page.screenshot({path:path.join(captures,name+'.png')})}
     await capture('en-light-library')
-    await page.getByRole('button',{name:bank?'Piano sounds ready':'Add piano sounds',exact:true}).click()
-    await page.getByRole('heading',{name:'Salamander Grand Piano V3'}).waitFor()
-    assert.equal(await page.getByRole('textbox',{name:'HTTPS catalog URL'}).isVisible(),false)
-    await capture('en-light-soundbank')
-    await page.getByRole('button',{name:'Back',exact:true}).click()
-    await page.getByText('Counterpoint exercise',{exact:true}).click({timeout:12000}).catch(async error=>{
-      console.error(errors,await page.locator('body').innerText());throw error
-    })
-    await capture('en-light-setup')
-    await page.getByRole('button',{name:/Open player/}).click()
+    await page.getByText('Counterpoint exercise',{exact:true}).click();
+    await page.locator('.score-player').waitFor()
+    await expect(page.getByRole('button',{name:'Playback',exact:true})).toHaveAttribute('aria-pressed','true')
+    await expect(page.getByRole('button',{name:'Playback speed',exact:true})).toHaveText('100%')
+    await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible()
+    await page.getByRole('button',{name:'Player options',exact:true}).click()
+    await expect(page.getByRole('slider',{name:'Volume'})).toHaveValue('0.42')
+    await page.getByRole('button',{name:'Close',exact:true}).click()
     await page.locator('.score-sheet-body svg').first().waitFor({timeout:15000})
     await page.locator('.score-sheet-cursor').waitFor()
     const cursor=await page.locator('.score-sheet-cursor').boundingBox()
-    assert.ok(cursor && cursor.x>=0 && cursor.y>=0)
+    assert.ok(cursor && cursor.x>=0 && cursor.y>=0 && cursor.height>80,'grand staff cursor spans both staves')
+    const readCursor=()=>page.locator('.score-sheet-cursor').evaluate(el=>({x:el.offsetLeft,bar:el.dataset.writtenMeasure}))
+    const initialPosition=page.getByRole('slider',{name:'Position'})
+    await initialPosition.fill('0.72')
+    const firstPass=await readCursor()
+    await initialPosition.fill('4.72')
+    assert.deepEqual(await readCursor(),firstPass,'repeat maps to the same written x position')
+    await initialPosition.fill('0')
     await capture('en-light-sheet')
     await page.getByRole('button',{name:'Waterfall',exact:true}).click()
     assert.ok(await page.locator('canvas').isVisible())
@@ -142,7 +154,7 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
       await page.getByRole('button',{name:'瀑布流',exact:true}).click()
       await page.locator('canvas').waitFor()
       await capture('zh-dark-waterfall-'+viewport.width)
-      await page.getByRole('button',{name:'练习控制',exact:true}).click()
+      await page.getByRole('button',{name:'演奏选项',exact:true}).click()
       await capture('zh-dark-controls-'+viewport.width)
       await page.getByRole('button',{name:'关闭',exact:true}).click()
       await page.evaluate(()=>window.setScoreTestAppearance('light','en'))
@@ -153,15 +165,18 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
       await page.locator('.score-sheet-body svg').first().waitFor()
     }
     await page.getByRole('button',{name:'Stop',exact:true}).click()
-    const mode=page.getByRole('combobox',{name:'Mode'})
     const seek=page.getByRole('slider',{name:'Position'})
     const start=page.getByRole('button',{name:'Play',exact:true})
     async function chooseMode(value) {
-      await page.getByRole('button',{name:'Practice controls',exact:true}).click()
-      await mode.selectOption(value)
-      await page.getByRole('button',{name:'Close',exact:true}).click()
+      await page.getByRole('button',{name:value,exact:true}).click()
     }
-    await chooseMode('wait')
+    await chooseMode('Wait mode')
+    await expect(page.getByRole('button',{name:'Playback speed',exact:true})).toHaveText('150%')
+    await expect(page.getByRole('combobox',{name:'Practice hand'})).toBeVisible()
+    await expect(page.getByRole('button',{name:'Play the other hand'})).toHaveCount(0)
+    await page.getByRole('combobox',{name:'Practice hand'}).selectOption('left')
+    await expect(page.getByRole('button',{name:'Play the other hand'})).toBeVisible()
+    await page.getByRole('combobox',{name:'Practice hand'}).selectOption('both')
     const geometry=async()=>page.locator('.score-stage,.score-transport').evaluateAll(nodes=>
       nodes.map(node=>[node.offsetLeft,node.offsetTop,node.offsetWidth,node.offsetHeight]))
     const before=await geometry()
@@ -186,12 +201,31 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
     await page.waitForTimeout(240)
     assert.equal(await seek.inputValue(),disconnected,'reconnect does not resume')
     await page.getByRole('button',{name:'Stop',exact:true}).click()
-    await chooseMode('performance')
+    await chooseMode('Performance')
     await start.click()
     await page.locator('[data-result="missed"]').waitFor()
     assert.ok(Number(await seek.inputValue())>0)
     await page.getByRole('button',{name:'Stop',exact:true}).click()
     await page.setViewportSize({width:700,height:480})
+    await page.getByRole('button',{name:'Score library',exact:true}).click()
+    await page.getByText('Counterpoint exercise',{exact:true}).click()
+    await expect(page.getByRole('button',{name:'Playback speed',exact:true})).toHaveText('100%')
+    await expect(page.getByRole('button',{name:'Playback',exact:true})).toHaveAttribute('aria-pressed','true')
+    await expect.poll(()=>page.evaluate(()=>window.scoreSavedSettings?.volume)).toBe(.42)
+    assert.equal(await page.evaluate(()=>Object.hasOwn(window.scoreSavedSettings,'speed')),false)
+    await page.goto(server.resolvedUrls.local[0]+'score-test?fixture=import')
+    await page.getByRole('button',{name:/Import scores/}).click()
+    await page.locator('.score-player').waitFor()
+    await expect(page.getByRole('button',{name:'Play',exact:true})).toBeVisible()
+    await page.goto(server.resolvedUrls.local[0]+'score-test?fixture=no-bank')
+    await page.locator('.score-work').click()
+    await page.getByRole('button',{name:'Play',exact:true}).click()
+    await page.getByRole('button',{name:'Open piano sound settings',exact:true}).click()
+    await page.getByRole('heading',{name:'Piano soundbank',exact:true}).waitFor()
+    await expect(page.getByRole('button',{name:'Import soundbank',exact:true})).toBeEnabled()
+    await capture('en-light-missing-soundbank')
+    await page.getByRole('button',{name:'Back',exact:true}).click()
+    await expect(page.locator('.score-player')).toBeVisible()
     await page.goto(server.resolvedUrls.local[0]+'score-test?fixture=empty')
     await page.getByRole('heading',{name:'Your music starts here'}).waitFor()
     await capture('en-light-empty')
@@ -202,16 +236,15 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
     await page.locator('.score-work').waitFor()
     await page.evaluate(()=>window.setScoreTestAppearance('dark','zh-CN'))
     await page.locator('.score-work').click()
-    await page.getByRole('heading',{name:'练习准备'}).waitFor()
-    assert.ok(await page.locator('.score-panel').evaluate(panel=>panel.scrollWidth<=panel.clientWidth))
-    assert.ok(await page.locator('.score-prep-footer .score-primary').evaluate(button=>button.getBoundingClientRect().bottom<=innerHeight))
+    await page.locator('.score-player').waitFor()
+    await assert.ok(await page.locator('.score-player').evaluate(panel=>panel.scrollWidth<=panel.clientWidth))
+    await assert.ok(await page.locator('.score-play').evaluate(button=>button.getBoundingClientRect().bottom<=innerHeight))
     await capture('zh-dark-long-title')
-    await page.getByRole('button',{name:'查看完整曲名',exact:true}).click()
+    await page.getByRole('button',{name:/VirtuosicCounterpoint/}).click()
     await expect(page.getByRole('dialog')).toContainText('VirtuosicCounterpoint'.repeat(8))
     await page.getByRole('button',{name:'关闭',exact:true}).click()
     await page.goto(server.resolvedUrls.local[0]+'score-test?fixture=long-score')
     await page.locator('.score-work').click()
-    await page.getByRole('button',{name:/Open player/}).click()
     await page.locator('.score-sheet-cursor').waitFor()
     const scoreCursor=()=>page.locator('.score-sheet-cursor').evaluate(cursor=>{
       const scroll=cursor.parentElement
@@ -220,6 +253,14 @@ const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" cont
     })
     const scorePosition=page.getByRole('slider',{name:'Position'})
     const length=Number(await scorePosition.getAttribute('max'))
+    const at=async value=>{await scorePosition.fill(value);return readCursor()}
+    const bassFirst=await at('0.01'),bassLater=await at('1.01')
+    const trebleFirst=await at('2.01'),trebleLater=await at('3.01')
+    assert.equal(bassFirst.bar,bassLater.bar)
+    assert.equal(trebleFirst.bar,trebleLater.bar)
+    assert.ok(bassLater.x>bassFirst.x+10,'lower-staff-only passage drives cursor x')
+    assert.ok(trebleLater.x>trebleFirst.x+10,'upper-staff-only passage drives cursor x')
+    await capture('en-light-left-only-cursor')
     await scorePosition.fill(String(Math.round(length*95)/100))
     const far=await scoreCursor()
     assert.ok(far.scrollTop>0&&far.visible,'a distant seek immediately reveals the score cursor')

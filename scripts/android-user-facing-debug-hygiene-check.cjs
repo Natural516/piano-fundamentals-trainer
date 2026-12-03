@@ -110,7 +110,7 @@ const checks = [
   }],
   ['DH08', 'Release projection does not mount the QA dock and does not rely on CSS hiding', () => {
     assert.match(ui, /const SHOW_DEVELOPMENT_TOOLS = import\.meta\.env\.DEV \|\| import\.meta\.env\.MODE === 'android-debug' \|\| __QA_BUILD__/)
-    assert.match(appMount, /\{SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' \? \([\s\S]*?<ReviewDock[\s\S]*?\) : null\}/)
+    assert.match(appMount, /\{SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' && screen !== 'score-soundbank' \? \([\s\S]*?<ReviewDock[\s\S]*?\) : null\}/)
     assert.doesNotMatch(css, /(?:android-release|release).*review-dock[\s\S]*?display\s*:\s*none/i)
   }],
   ['DH09', 'removing the Interval simulator collapses the obsolete layout row and CSS', () => {

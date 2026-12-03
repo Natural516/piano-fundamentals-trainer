@@ -42,11 +42,14 @@ function normalize(file, source) {
   return original(file)
 }
 function assertDelta() {
+  const score = require('./android-score-practice-contract.cjs')
   for (const [file, entry] of Object.entries(files)) {
-    const actual = fs.readFileSync(path.join(root, file), 'utf8')
+    const raw = fs.readFileSync(path.join(root, file), 'utf8')
+    const actual = score.normalize(file, clean(raw))
     assert.equal(digest(actual), entry.after, file + ' exact repair digest')
     assert.equal(normalize(file, actual), original(file))
     assert.throws(() => normalize(file, actual + '\n// unauthorized mutation\n'))
+    assert.throws(() => normalize(file, score.normalize(file, clean(raw) + '\n// unauthorized mutation\n')))
   }
   // Reaction collection, V1 writer/validator and all other source remain byte-frozen
   // by the existing cleanup and historical contracts after this exact projection.

@@ -35,12 +35,10 @@ async function main() {
     const workLabel=await device.evaluate(work=>[...document.querySelectorAll('.score-work')].find(el=>el.querySelector('strong').textContent===work).textContent.trim(), title)
     device.capture(path.join(outputPath,'library.png'))
     await device.click('.score-work',workLabel)
-    await device.click('.score-mode-card:nth-child('+({playback:1,wait:2,performance:3}[mode])+')')
-    const views=await device.evaluate(()=>document.querySelectorAll('.score-prep-footer .score-segments button').length)
-    if (views) await device.click('.score-prep-footer .score-segments button:nth-child('+(view==='sheets'?1:2)+')')
-    device.capture(path.join(outputPath,'setup.png'))
-    await device.click('.score-prep-footer .score-primary')
     await device.until(()=>!!document.querySelector('.score-player'))
+    await device.click('.score-mode-switch button:nth-child('+({playback:1,wait:2,performance:3}[mode])+')')
+    const views=await device.evaluate(()=>document.querySelectorAll('.score-header-actions .score-segments button').length)
+    if (views) await device.click('.score-header-actions .score-segments button:nth-child('+(view==='sheets'?1:2)+')')
     if (views&&view==='sheets') await device.until(()=>!!document.querySelector('.score-sheet-body svg'),[],20000)
     // Stop resets to the saved range start. The independent reference expects the full score.
     if (await device.evaluate(()=>document.querySelector('.score-transport-tools button[aria-pressed=true]')!==null)) {
@@ -49,28 +47,34 @@ async function main() {
       await device.click('.score-dialog > header button')
     }
     await device.click('.score-transport-row > div:first-child button:nth-child(3)')
+    if (process.env.SCORE_QA_VOLUME) {
+      const volume=Number(process.env.SCORE_QA_VOLUME)
+      assert.ok(Number.isFinite(volume)&&volume>=0&&volume<=1)
+      await device.click('.score-header-actions .score-icon')
+      await device.evaluate(volume=>{
+        const slider=document.querySelector('.score-settings-body input[type=range]')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,String(volume))
+        slider.dispatchEvent(new Event('input',{bubbles:true}))
+      },volume)
+      await device.until(volume=>Number(document.querySelector('.score-slider output').textContent.replace('%',''))===Math.round(volume*100),[volume])
+      await device.click('.score-dialog > header button')
+    }
     if (mode!=='wait') {
       await device.click('.score-transport-tools button:first-child')
       await device.click('.score-settings-body .score-segments button',process.env.SCORE_QA_SPEED||'100%')
       await device.click('.score-dialog > header button')
     }
     if (process.env.SCORE_QA_LEFT_ACCOMPANIMENT) {
-      await device.click('.score-header-actions .score-icon')
       await device.evaluate(()=>{
-        const group=document.querySelector('.score-setting-group')
-        const hand=group.querySelectorAll('select')[1]
+        const hand=document.querySelector('.score-context-controls select')
         const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set
         set.call(hand,'left')
         hand.dispatchEvent(new Event('change',{bubbles:true}))
       })
-      await device.until(()=>document.querySelectorAll('.score-setting-group select')[1]?.value==='left')
-      const checked=await device.evaluate(()=>!!document.querySelectorAll('.score-setting-group [type=checkbox]')[1]?.checked)
-      if (!checked) {
-        const label=await device.evaluate(()=>document.querySelectorAll('.score-setting-group [type=checkbox]')[1].closest('label').textContent.trim())
-        await device.click('.score-setting-group label',label)
-      }
-      await device.until(()=>!!document.querySelectorAll('.score-setting-group [type=checkbox]')[1]?.checked)
-      await device.click('.score-dialog > header button')
+      await device.until(()=>document.querySelector('.score-context-controls select')?.value==='left')
+      const checked=await device.evaluate(()=>document.querySelector('.score-context-controls button')?.getAttribute('aria-pressed')==='true')
+      if (!checked) await device.click('.score-context-controls button')
+      await device.until(()=>document.querySelector('.score-context-controls button')?.getAttribute('aria-pressed')==='true')
     }
     device.capture(path.join(outputPath,view+'.png'))
     const stopProbe=await observeLayout(device)
@@ -103,9 +107,10 @@ async function main() {
       const layout=await stopProbe()
       fs.writeFileSync(path.join(outputPath,'frames.json'), JSON.stringify(layout))
       if (finishAudio) {
-        const audio=await finishAudio()
+        const {audio,measurements}=await finishAudio()
         assert.ok(audio.length>0,'no real Web Audio signal captured')
         fs.writeFileSync(path.join(outputPath,'audio.webm'), audio)
+        fs.writeFileSync(path.join(outputPath,'audio-measurements.json'),JSON.stringify(measurements))
       }
       if (stopMidi) fs.writeFileSync(path.join(outputPath,'bridge.json'),JSON.stringify(await stopMidi()))
       if (record) {

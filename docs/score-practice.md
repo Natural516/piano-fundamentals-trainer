@@ -16,13 +16,15 @@ Phase 1 checks are run with `node scripts/score-practice-test.cjs` and the Andro
 
 ## Presentation and practice
 
-The QA Practice Hub opens a separate library. Its player and settings load on demand. The Canvas waterfall draws a moving time window using binary indexes for notes that started before the viewport. MusicXML also renders as interactive SVG through OpenSheetMusicDisplay. The cursor and highlighted noteheads resolve written measure and note occurrences from the same performed clock.
+Home and Practice Hub open the score library directly when QA Score Practice is available. Selecting a work or successfully importing a single file opens its player without starting playback. Each entry defaults to Playback at 100%. The saved position, per-score volume, display choice and meaningful practice preferences remain available. Speed is a session control and old stored speed values are ignored.
+
+The Canvas waterfall computes keyboard geometry and time preview from the score, viewport and playing speed. Wait keeps target-driven timing. MusicXML renders as interactive SVG through OpenSheetMusicDisplay. For the displayed piano system, cursor time uses events from both staves and cursor height uses the engraved staff bounds. A played note takes precedence over a simultaneous measure rest when selecting the horizontal anchor. Repeats resolve through the performed clock to the corresponding written bar.
 
 Playback uses the sampler regardless of MIDI connection. Wait and Performance subscribe to the existing routed MIDI stream. Wait activates one target immediately and advances synchronously on its correct attack. The view may ease to that target over 100 ms. Grouping uses identical MusicXML onsets or MIDI attacks within 32 ms. A chord accepts distinct attacks within 145 ms, regardless of release. Repeated notes require new attacks. Performance keeps a fixed clock and speed-scaled, disjoint time windows for repeated notes.
 
 In Wait, accompaniment starts at an accepted target and plays opposite-hand attacks through the next target, for up to one real-time second. Advancing, pausing, seeking or looping cuts older accompaniment. The metronome gives cues at accepted beats, and count-in precedes input. MIDI files without clear hands support manual source assignments. Follow modes have no exercise History writes. Software input sound defaults off. Background or focus loss pauses playback, and MIDI device changes pause active follow modes.
 
-The library, preparation, soundbank and player inherit the app's semantic theme tokens. The notation and waterfall are dedicated reading surfaces. The transport occupies fixed space under both views. Feedback and the controls drawer appear on separate layers. Preparation selects mode and display, and the player drawer groups practice, display and sound controls.
+The library, player and the Settings → Piano soundbank panel inherit the app's semantic theme tokens. The transport keeps play, mode, speed, position, metronome and loop available in the player. Hand selection appears in follow modes, the accompaniment control appears for a selected hand, and explicit MIDI track assignments appear for scores with multiple possible sources. Volume, count-in and real-time input compensation use one contextual player panel. Opening MIDI or piano sound settings pauses and preserves the player session. The installed bank is still app-wide. The global built-in MIDI sound preference defaults off.
 
 ## QA verification
 

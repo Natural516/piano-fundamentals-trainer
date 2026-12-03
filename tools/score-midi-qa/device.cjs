@@ -165,37 +165,50 @@ async function observeAudio(device) {
   await device.evaluate(() => {
     const connect=AudioNode.prototype.connect
     const chunks=[]
+    const reductions=[]
     let recorder
+    let context
+    let limiter
+    let timer
     AudioNode.prototype.connect=function(destination,...args) {
       const result=connect.call(this,destination,...args)
-      if (!recorder && this instanceof DynamicsCompressorNode && destination===this.context.destination) {
+      if (this instanceof DynamicsCompressorNode) limiter=this
+      if (!recorder && destination===this.context.destination &&
+          (this instanceof DynamicsCompressorNode||this instanceof WaveShaperNode)) {
+        context=this.context
         const tap=this.context.createMediaStreamDestination()
         connect.call(this,tap)
         recorder=new MediaRecorder(tap.stream,{mimeType:'audio/webm;codecs=opus'})
         recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)}
         recorder.start(250)
+        timer=setInterval(()=>reductions.push(limiter?.reduction),50)
       }
       return result
     }
     window.scoreQaAudioProbe=async ()=>{
       AudioNode.prototype.connect=connect
-      if (!recorder) return ''
+      clearInterval(timer)
+      if (!recorder) return {data:''}
       if (recorder.state!=='inactive') {
         await new Promise(resolve=>{recorder.addEventListener('stop',resolve,{once:true});recorder.stop()})
       }
       return new Promise((resolve,reject)=>{
         const reader=new FileReader()
         reader.onerror=reject
-        reader.onload=()=>resolve(reader.result.split(',')[1])
+        reader.onload=()=>resolve({data:reader.result.split(',')[1],measurements:{reductions,
+          baseLatency:context.baseLatency,outputLatency:context.outputLatency,sampleRate:context.sampleRate}})
         reader.readAsDataURL(new Blob(chunks,{type:'audio/webm'}))
       })
     }
   })
-  return async () => Buffer.from(await device.evaluate(async ()=>{
+  return async () => {
+    const {data,measurements}=await device.evaluate(async ()=>{
     const finish=window.scoreQaAudioProbe
     delete window.scoreQaAudioProbe
     return await finish()
-  }), 'base64')
+    })
+    return {audio:Buffer.from(data,'base64'),measurements}
+  }
 }
 
 module.exports = {withDevice, observeAudio, observeLayout, observeMidi, summarize}

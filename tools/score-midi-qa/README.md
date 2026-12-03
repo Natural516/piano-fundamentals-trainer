@@ -28,7 +28,8 @@ Use a previously imported QA score. The runner measures the specific debuggable 
 | `SCORE_QA_VIDEO_SECONDS` | Record the Android display for the specified duration |
 | `SCORE_QA_EXPECT_RESULTS` | Assert comma-separated score feedback values |
 | `SCORE_QA_SPEED` | Select a playback preset such as `150%` |
-| `SCORE_QA_CAPTURE_AUDIO=1` | Record the Web Audio signal after the dynamics processor, before Android volume and speaker output |
+| `SCORE_QA_VOLUME` | Set the player's volume to an exact fraction from `0` to `1` for an audio comparison |
+| `SCORE_QA_CAPTURE_AUDIO=1` | Record the final Web Audio mix before Android volume and speaker output, measure compressor reduction and record the context latency estimates |
 | `SCORE_QA_SAMPLE_MEMORY=1` | Sample the QA app's Android memory counters |
 | `SCORE_QA_LEFT_ACCOMPANIMENT=1` | Select left-hand practice with right-hand accompaniment |
 | `SCORE_QA_TRANSPORT=1` | Verify the playback controls using a fixture longer than six seconds |

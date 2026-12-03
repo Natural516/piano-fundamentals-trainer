@@ -153,6 +153,7 @@ declare const __QA_BUILD__: boolean
 declare const __SCORE_PRACTICE__: boolean
 const SCORE_PRACTICE_ENABLED = typeof __SCORE_PRACTICE__ !== 'undefined' && __SCORE_PRACTICE__
 const ScorePractice = lazy(() => import('./score/ScorePractice').then(module => ({ default: module.ScorePractice })))
+const PianoSounds = lazy(() => import('./score/PianoSounds').then(module => ({ default: module.PianoSounds })))
 declare const __ANDROID_VERSION_CODE__: number
 declare const __ANDROID_VERSION_NAME__: string
 
@@ -160,6 +161,7 @@ type ScreenId =
   | 'home'
   | 'practice'
   | 'score-practice'
+  | 'score-soundbank'
   | 'tools'
   | 'chord-query-tool'
   | 'scale-key-signature-tool'
@@ -186,6 +188,7 @@ type ScreenId =
   | 'update'
 
 type IconName =
+  | 'music'
   | 'arrow-left'
   | 'bluetooth'
   | 'book'
@@ -288,7 +291,7 @@ interface UpdaterUiContextValue {
 const UpdaterUiContext = createContext<UpdaterUiContextValue | null>(null)
 
 interface AppNavigationContextValue {
-  openAuxiliary: (screen: 'midi' | 'update') => void
+  openAuxiliary: (screen: 'midi' | 'update' | 'score-practice' | 'score-soundbank') => void
   returnFromAuxiliary: (fallback: ScreenId) => void
 }
 
@@ -448,6 +451,8 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }): JSX.Eleme
         return <><circle {...common} cx="12" cy="12" r="4" /><path {...common} d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>
       case 'moon':
         return <path {...common} d="M20 15.2A8.5 8.5 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2z" />
+      case 'music':
+        return <><path {...common} d="M9 17V5l11-2v12M9 9l11-2" /><ellipse {...common} cx="6" cy="17.5" rx="3" ry="2.5" /><ellipse {...common} cx="17" cy="15.5" rx="3" ry="2.5" /></>
       case 'clock':
         return <><circle {...common} cx="12" cy="12" r="8.5" /><path {...common} d="M12 7v5.5l3.5 2" /></>
       case 'chart':
@@ -471,7 +476,7 @@ function navigate(screen: ScreenId): void {
 function readScreen(): ScreenId {
   const value = window.location.hash.replace(/^#\/?/, '') as ScreenId
   if (__QA_BUILD__ && value === 'update') return 'settings'
-  if (value === 'score-practice' && SCORE_PRACTICE_ENABLED) return value
+  if ((value === 'score-practice' || value === 'score-soundbank') && SCORE_PRACTICE_ENABLED) return value
   return screens.some((screen) => screen.id === value) ? value : 'home'
 }
 
@@ -664,13 +669,15 @@ function HomeScreen({
   chordPersistence,
   intervalSettingsReady,
   settings,
-  theme
+  theme,
+  scorePracticeEnabled = false
 }: {
   chordHistory: ChordPersistenceSnapshot
   chordPersistence: ChordReportPersistenceCoordinator
   intervalSettingsReady: boolean
   settings: SightReadingSettings
   theme: ThemeDefinition
+  scorePracticeEnabled?: boolean
 }): JSX.Element {
   const { t } = useTranslation('home')
   const { t: chordT } = useTranslation('chordPractice')
@@ -703,7 +710,7 @@ function HomeScreen({
               <img src={composedHome.assets.headline} alt="" aria-hidden="true" />
             </h1>
           ) : <h1>{t('headlineFirst')}<br />{t('headlineSecond')}</h1>}
-          <div className="home-practice-actions">
+          <div className={`home-practice-actions${scorePracticeEnabled ? ' has-score-practice' : ''}`}>
             <button className="primary-action" type="button" onClick={() => navigate('sight-ready')}>
               <Icon name="play" />
               {practiceT('sightTitle')}
@@ -716,6 +723,10 @@ function HomeScreen({
               <Icon name="book" />
               {practiceT('intervalTitle')}
             </button>
+            {scorePracticeEnabled && <button className="primary-action" type="button" onClick={() => openAuxiliary('score-practice')}>
+              <Icon name="music" />
+              {practiceT('scorePractice:title')}
+            </button>}
           </div>
           {composedHome ? <small className="themed-home-hero__memo">{composedHome.memo}</small> : null}
         </div>
@@ -782,7 +793,8 @@ function PracticeHubScreen({
   intervalSettingsReady,
   settings,
   theme,
-  scorePracticeEnabled = false
+  scorePracticeEnabled = false,
+  onOpenScore
 }: {
   chordHistory: ChordPersistenceSnapshot
   chordPersistence: ChordReportPersistenceCoordinator
@@ -790,6 +802,7 @@ function PracticeHubScreen({
   settings: SightReadingSettings
   theme: ThemeDefinition
   scorePracticeEnabled?: boolean
+  onOpenScore?: () => void
 }): JSX.Element {
   const { t } = useTranslation('practice')
   const { runtime } = useMidiUi()
@@ -820,10 +833,10 @@ function PracticeHubScreen({
           <div className="hub-heading">
             <span className="eyebrow">PRACTICE</span>
             <h1 id="practice-hub-title">{t('heading')}</h1>
-            <p>{t('description')}</p>
+            <p>{t(scorePracticeEnabled ? 'scorePractice:hubIntro' : 'description')}</p>
           </div>
         )}
-        <div className={`practice-module-grid has-interval${composedPractice ? ' themed-practice-module-grid' : ''}`}>
+        <div className={`practice-module-grid has-interval${scorePracticeEnabled ? ' has-score-practice' : ''}${composedPractice ? ' themed-practice-module-grid' : ''}`}>
           <button className={`module-card${composedPractice ? ' themed-practice-card is-sight' : ''}`} type="button" onClick={() => navigate('sight-ready')}>
             <span className="module-card__icon"><Icon name="book" size={30} /></span>
             <span className="module-card__copy">
@@ -864,17 +877,16 @@ function PracticeHubScreen({
               <span className="interval-notebook-card__action"><Icon name="play" size={18} />{t('start')}</span>
             </> : <Icon name="chevron" />}
           </button>
-        </div>
-        {scorePracticeEnabled && (
-          <button className="module-card" style={{ minHeight: 88, width: '100%' }} type="button" onClick={() => navigate('score-practice')}>
-            <span className="module-card__icon"><Icon name="book" size={26} /></span>
+          {scorePracticeEnabled && <button className="module-card score-practice-card" type="button" onClick={onOpenScore}>
+            <span className="module-card__icon is-emerald"><Icon name="music" size={30} /></span>
             <span className="module-card__copy">
+              <small>{t('scorePractice:hubCategory')}</small>
               <strong>{t('scorePractice:title')}</strong>
-              <span>{t('scorePractice:importHint')}</span>
+              <em>{t('scorePractice:hubDescription')}</em>
             </span>
             <Icon name="chevron" />
-          </button>
-        )}
+          </button>}
+        </div>
       </section>
     </ProductFrame>
   )
@@ -3124,13 +3136,16 @@ function ThemeInfoDialog({ active, manager, record, onClose }: { active: boolean
 
 function SettingsScreen({
   theme,
-  themeManager
+  themeManager,
+  scorePracticeEnabled = false
 }: {
   theme: ThemeDefinition
   themeManager: ThemeRuntimeManager
+  scorePracticeEnabled?: boolean
 }): JSX.Element {
   const { t } = useTranslation('settings')
   const { t: midiT } = useTranslation('midi')
+  const { t: scoreT } = useTranslation('scorePractice')
   const { runtime } = useMidiUi()
   const { snapshot: updater } = useUpdaterUi()
   const { openAuxiliary } = useAppNavigation()
@@ -3179,6 +3194,9 @@ function SettingsScreen({
               title={runtime.bluetoothSnapshot.connectedDeviceName ?? midiT('device')}
               action={<span className={`connected-label is-${midiStatus.tone}`}><i />{midiStatus.label}</span>}
             />
+            {scorePracticeEnabled && <SettingRow icon="music" title={scoreT('bank')}
+              description={scoreT('settingsAudioDescription')} onClick={() => openAuxiliary('score-soundbank')}
+              action={<Icon name="chevron" size={18} />} />}
             {composedSettings ? <img alt="" aria-hidden="true" className="settings-card__decoration" src={composedSettings.assets.midi} /> : null}
           </section>
           <section className="settings-group settings-card settings-card--theme">
@@ -3688,6 +3706,8 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
   const [screen, setScreen] = useState<ScreenId>(() => readScreen())
   const [appForeground, setAppForeground] = useState(true)
   const screenRef = useRef<ScreenId>(screen)
+  const scoreEntry = useRef<'home'|'practice'>('practice')
+  const scoreAuxiliary = useRef<ScreenId|null>(null)
   const activeTheme = themeRuntime.activeTheme ?? resolveTheme('light')
   const [chordCaseId, setChordCaseId] = useState(DEFAULT_CHORD_MOCK_CASE_ID)
   const [chordMockStateId, setChordMockStateId] = useState<ChordPreviewStateId>('live')
@@ -3793,6 +3813,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
 
   useEffect(() => {
     screenRef.current = screen
+    if (screen !== scoreAuxiliary.current) scoreAuxiliary.current = null
   }, [screen])
 
   const keepPracticeAwake = shouldKeepPracticeAwake({
@@ -3812,9 +3833,15 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
     void practiceKeepAwake.dispose()
   }, [practiceKeepAwake])
 
-  const openAuxiliary = useCallback((destination: 'midi' | 'update'): void => {
+  const openAuxiliary = useCallback((destination: 'midi' | 'update' | 'score-practice' | 'score-soundbank'): void => {
     const origin = screenRef.current
     if (origin === destination) return
+    if (destination === 'score-practice') {
+      scoreEntry.current = origin === 'home' ? 'home' : 'practice'
+      navigate(destination)
+      return
+    }
+    if (origin === 'score-practice') scoreAuxiliary.current = destination
     activeSessionHost.rememberAuxiliaryReturn(origin, destination)
 
     const sightPracticeScreens: ScreenId[] = [
@@ -3836,6 +3863,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
   const returnFromAuxiliary = useCallback((fallback: ScreenId): void => {
     navigate(activeSessionHost.consumeAuxiliaryReturn(screenRef.current, fallback) as ScreenId)
   }, [activeSessionHost])
+  const exitScoreLibrary = useCallback(() => navigate(scoreEntry.current), [])
 
   const openChordReportDetail = useCallback((recordId: string, filter: HistoryFilter): void => {
     setHistoryFilter(filter)
@@ -3929,8 +3957,12 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
         'sight-active', 'sight-correct', 'sight-wrong', 'sight-timeout'
       ]
 
-      if (currentScreen === 'midi' || currentScreen === 'update') {
+      if (currentScreen === 'midi' || currentScreen === 'update' || currentScreen === 'score-soundbank') {
         returnFromAuxiliary('settings')
+        return
+      }
+      if (currentScreen === 'score-practice') {
+        window.dispatchEvent(new Event('score-request-back'))
         return
       }
 
@@ -3965,7 +3997,6 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
       }
 
       const parentScreen: Partial<Record<ScreenId, ScreenId>> = {
-        'score-practice': 'practice',
         'sight-ready': 'practice',
         'sight-result': 'practice',
         'sight-report-detail': 'history',
@@ -4067,9 +4098,10 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
 
   const content = (() => {
     switch (screen) {
-      case 'score-practice': return <Suspense fallback={null}><ScorePractice onBack={() => navigate('practice')} midi={runtime} onMidiSetup={() => openAuxiliary('midi')} /></Suspense>
-      case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
-      case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} />
+      case 'score-practice': return null
+      case 'score-soundbank': return <Suspense fallback={null}><PianoSounds onBack={() => returnFromAuxiliary('settings')} /></Suspense>
+      case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} />
+      case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} onOpenScore={() => openAuxiliary('score-practice')} />
       case 'tools': return <ToolsHubScreen theme={activeTheme} />
       case 'chord-query-tool': return <ChordQueryToolScreen theme={activeTheme} />
       case 'scale-key-signature-tool': return <ScaleKeySignatureToolScreen theme={activeTheme} />
@@ -4148,6 +4180,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
         <SettingsScreen
           theme={activeTheme}
           themeManager={themeManager}
+          scorePracticeEnabled={SCORE_PRACTICE_ENABLED}
         />
       )
       case 'midi': return <MidiScreen />
@@ -4160,12 +4193,19 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
       <MidiUiContext.Provider value={{ runtime }}>
         <AppNavigationContext.Provider value={{ openAuxiliary, returnFromAuxiliary }}>
           <ThemeRecoveryBoundary key={`${activeTheme.id}@${activeTheme.version}`} manager={themeManager} theme={activeTheme}>
-            <div className="tablet-app" data-runtime-theme-source={activeTheme.source} data-runtime-theme-version={activeTheme.version}>{content}</div>
+            <div className="tablet-app" data-runtime-theme-source={activeTheme.source} data-runtime-theme-version={activeTheme.version}>
+              {content}
+              {SCORE_PRACTICE_ENABLED && (screen === 'score-practice' || screen === scoreAuxiliary.current) && <div hidden={screen !== 'score-practice'}>
+                <Suspense fallback={null}><ScorePractice onBack={exitScoreLibrary} midi={runtime}
+                  suspended={screen !== 'score-practice'} onMidiSetup={() => openAuxiliary('midi')}
+                  onPianoSounds={() => openAuxiliary('score-soundbank')} /></Suspense>
+              </div>}
+            </div>
           </ThemeRecoveryBoundary>
           <PersistenceErrorNotice runtime={runtime} />
           <ChordPersistenceErrorNotice persistence={chordPersistenceSnapshot} />
           <IntervalPersistenceErrorNotice coordinator={intervalPersistence} persistence={intervalPersistenceSnapshot} />
-          {SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' ? (
+          {SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' && screen !== 'score-soundbank' ? (
             <ReviewDock
               active={screen}
               chordCaseId={chordCaseId}

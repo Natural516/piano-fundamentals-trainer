@@ -31,7 +31,7 @@ const css = fs.readFileSync(path.join(__dirname, '../prototype/android-tablet-v1
 const hubCode = ts.transpileModule(`${hub}\nexports.Hub = PracticeHubScreen`, {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText
-function renderHub({ themed = true, collage = true, historyStatus = 'ready', ready = true } = {}) {
+function renderHub({ themed = true, collage = true, historyStatus = 'ready', ready = true, scorePracticeEnabled = false } = {}) {
   const exports = {}
   new Function('require', 'exports', 'useMidiUi', 'useEffect', 'STAFF_MODE_LABELS', 'ProductFrame', 'Icon', 'navigate', 'useTranslation', hubCode)(
     require, exports,
@@ -42,7 +42,7 @@ function renderHub({ themed = true, collage = true, historyStatus = 'ready', rea
   )
   return renderToStaticMarkup(React.createElement(I18nextProvider, { i18n: createLocalizationInstance('zh-CN') }, React.createElement(exports.Hub, {
     chordHistory: { status: historyStatus, records: [chordRecord()] }, chordPersistence: { refresh() {} },
-    intervalSettingsReady: ready, settings: { noteMode: 'single', staffMode: 'grand', questionCount: 20 },
+    intervalSettingsReady: ready, scorePracticeEnabled, settings: { noteMode: 'single', staffMode: 'grand', questionCount: 20 },
     theme: { capabilities: {
       practiceVisual: themed ? { kind: 'hero-cards', assets: { hero: 'hero.png', sight: 'sight.png', chord: 'chord.png' } } : { kind: 'standard' },
       intervalPracticeVisual: collage ? { kind: 'blue-notebook', assets: { hubCardCollage: 'hub-collage.png' } } : undefined
@@ -199,6 +199,16 @@ const tests = [
     assert.match(hub, /void chordPersistence\.refresh\(\)/)
     for (const destination of ['sight-ready', 'chord-mode-select', 'interval-practice']) assert.ok(hub.includes(`navigate('${destination}')`))
     assert.match(renderedCards(renderHub({ ready: false }))[2], /disabled=""/)
+  }],
+  ['HUB09', 'Score Practice is a fourth peer only when available, including themed fallback', () => {
+    for (const themed of [true,false]) {
+      const markup=renderHub({themed,scorePracticeEnabled:true})
+      assert.match(markup,/practice-module-grid has-interval has-score-practice/)
+      const cards=renderedCards(markup)
+      assert.equal(cards.length,4)
+      assert.match(cards[3],/class="module-card score-practice-card"[\s\S]*?乐曲练习/)
+      assert.doesNotMatch(cards[3],/<img /)
+    }
   }]
 ]
 
