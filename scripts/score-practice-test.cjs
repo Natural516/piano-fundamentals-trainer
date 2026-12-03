@@ -1,0 +1,85 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const ts = require('typescript')
+require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileModule(
+  fs.readFileSync(filename,'utf8'), { compilerOptions:{ module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020 } }
+).outputText, filename)
+const load = name => require('../prototype/android-tablet-v1/src/score/' + name + '.ts')
+const { parseMidi } = load('midi')
+const { parseMusicXml } = load('musicxml')
+const { buildClock } = load('model')
+const track = data => Buffer.concat([Buffer.from('MTrk'), Buffer.from([0,0,data.length >> 8,data.length & 255]), Buffer.from(data)])
+const midi = Buffer.concat([
+  Buffer.from('MThd'), Buffer.from([0,0,0,6,0,1,0,2,1,224]),
+  track([0,255,81,3,7,161,32, 0,255,88,4,3,2,24,8, 131,96,255,81,3,15,66,64, 131,96,255,47,0]),
+  track([0,144,60,90, 0,64,72, 120,176,64,127, 120,144,60,0, 0,64,0, 0,60,81,
+    129,112,128,60,0, 0,176,64,0, 131,96,255,47,0])
+])
+const build = (body, second = '') => `<?xml version="1.0"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise><work><work-title>Counterpoint exercise</work-title></work><identification><creator type="composer">Test author</creator></identification><part-list><score-part id="P"><part-name>Piano</part-name></score-part></part-list><part id="P">${body}</part>${second}</score-partwise>`
+const pitch = (step, octave, duration, suffix='', alter=0) => `<note><pitch><step>${step}</step><alter>${alter}</alter><octave>${octave}</octave></pitch><duration>${duration}</duration>${suffix}</note>`
+const bar = (n, body, implicit='') => `<measure number="${n}" ${implicit}>${body}</measure>`
+const beginning = '<attributes><divisions>6</divisions><key><fifths>2</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time><staves>2</staves></attributes>'
+const xml = build(
+  bar(0, beginning + pitch('D',4,6), 'implicit="yes"') +
+  bar(1, '<barline location="left"><repeat direction="forward"/></barline>' +
+      '<direction><sound tempo="90" dynamics="100" damper-pedal="yes"/></direction>' +
+      pitch('D',4,2,'<voice>1</voice><staff>1</staff><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>') +
+      pitch('F',4,2,'<chord/><voice>1</voice><staff>1</staff>',1) +
+      pitch('E',4,2) + pitch('D',4,2) + pitch('A',4,12,'<tie type="start"/>') +
+      '<backup><duration>18</duration></backup>' + pitch('D',3,18,'<voice>2</voice><staff>2</staff>')) +
+  bar(2, '<barline location="left"><ending number="1" type="start"/></barline>' +
+      pitch('A',4,6,'<tie type="stop"/>') + '<note><rest/><duration>12</duration></note>' +
+      '<direction><sound damper-pedal="no"/></direction>' +
+      '<barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline>') +
+  bar(3, '<barline location="left"><ending number="2" type="start"/></barline>' +
+      '<attributes><time><beats>2</beats><beat-type>4</beat-type></time></attributes>' +
+      pitch('A',4,6,'<tie type="stop"/>') + pitch('D',5,6) +
+      '<barline location="right"><ending number="2" type="discontinue"/></barline>')
+)
+const tests = {
+  'multi-track MIDI, running status, overlapping voices, velocity zero and pedal': () => {
+    const score = parseMidi(midi)
+    assert.deepEqual(score.notes.map(n=>[n.pitch,n.start,n.end,n.velocity,n.track,n.channel]),
+      [[60,0,240,90,1,0],[64,0,240,72,1,0],[60,240,480,81,1,0]])
+    assert.deepEqual(score.pedals,[{at:120,channel:0,value:127},{at:480,channel:0,value:0}])
+    assert.deepEqual(score.tempos.map(t=>[t.at,t.microseconds]),[[0,500000],[480,1000000]])
+    assert.equal(buildClock(score).secondsAt(960),1.5)
+    assert.equal(buildClock(score).positionAt(1.25),840)
+    assert.equal(score.measures[0].beats,3)
+  },
+  'pick-up, two staffs, voice, triplet attacks, repeats, endings, pedal, tempo, tie and key': () => {
+    const score = parseMusicXml(xml)
+    assert.equal(score.title,'Counterpoint exercise')
+    assert.equal(score.composer,'Test author')
+    assert.deepEqual(score.measures.map(m=>[m.written,m.start,m.end,m.beats,m.fifths]),
+      [[0,0,1,3,2],[1,1,4,3,2],[2,4,7,3,2],[1,7,10,3,2],[3,10,12,2,2]])
+    assert.deepEqual(score.notes.filter(n=>n.start===1).map(n=>[n.pitch,n.written.staff,n.written.voice,n.velocity]),
+      [[62,1,'1',90],[66,1,'1',90],[50,2,'2',90]])
+    assert.equal(score.notes.find(n=>n.pitch===64).start,1+1/3)
+    const attacks = score.notes.filter(n=>n.pitch===69)
+    assert.deepEqual(attacks.map(n=>[n.start,n.end,n.tied?.map(t=>t.measure)]),[[2,5,[2]],[8,10,undefined],[10,11,undefined]])
+    assert.deepEqual(score.pedals.map(p=>[p.at,p.value]),[[1,127],[7,0],[7,0],[7,127],[10,0]])
+    assert.equal(score.tempos.find(t=>t.at===1).microseconds,60e6/90)
+  },
+  'structured D.C. al Fine visit order': () => {
+    const score = parseMusicXml(build(bar(1,beginning+pitch('C',4,18)) +
+      bar(2,pitch('D',4,18)+'<sound fine="yes"/>') + bar(3,pitch('E',4,18)+'<sound dacapo="yes"/>')))
+    assert.deepEqual(score.measures.map(m=>m.written),[0,1,2,0,1])
+  },
+  'rejected malformed, external entity, unbound structure, SMPTE and truncated MIDI': () => {
+    assert.throws(()=>parseMusicXml('<!DOCTYPE score-partwise [<!ENTITY x SYSTEM "file:///test">]><score-partwise/>'),e=>e.code==='unsafeXml')
+    assert.throws(()=>parseMusicXml('<score-partwise>'),e=>e.code==='badXml')
+    assert.throws(()=>parseMusicXml(build(bar(1,beginning+pitch('C',4,18)+'<direction><direction-type><words>D.C.</words></direction-type></direction>'))),e=>e.code==='xmlStructure')
+    assert.throws(()=>parseMidi(midi.subarray(0,-1)),e=>e.code==='badMidi')
+    const smpte = Buffer.from(midi); smpte[12] = 0xe7
+    assert.throws(()=>parseMidi(smpte),e=>e.code==='midiFormat')
+  }
+}
+module.exports={tests,load,midi,xml}
+if(require.main===module) {
+  for(const [name,test] of Object.entries(tests)) { test(); console.log('PASS '+name) }
+  console.log(Object.keys(tests).length+' score-practice test groups pass')
+}

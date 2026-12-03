@@ -1,0 +1,15 @@
+# Score Practice V1
+
+The Android score module starts from the published 1.7.2 tree at `88612ca8351c469def626525fb32c3a41969fa0b`. The desktop branches contain useful tests and designs for per-part cursors, ties, separate attacks, sample mapping and voice release. Their Electron file bridge, private pieces, reporting, coaching, and practice data stores are outside this module.
+
+## Import and playback model
+
+Android's document chooser hands off short-lived read access. The app copies the original to a bounded staging directory and computes its SHA-256. The score is parsed before the staging directory is promoted to the local library. MXL handling reads the MusicXML root declared by the container, bounds decompression and rejects unsafe paths, duplicates and invalid container markup. Original bytes remain available for export. Work data is contained in the package-specific private directory `score-library-v1`. Metadata updates use an atomic file. The library is separate from soundbanks, built-in exercises and History.
+
+MIDI type 0/1 supports PPQ, running status, velocity-zero releases, multi-track ordering, tempo and meter maps, channel-specific CC64 and note termination. Same-channel releases prefer their own track. Overlapping identical attacks are paired in order. Percussion is omitted, other instruments use the piano voice, and unsupported controls are flagged. Type 2 and SMPTE divisions are rejected.
+
+MusicXML uses a strict streaming XML tokenizer with bounded depth, element count and source bytes. The standard MusicXML declaration is removed. Other DTDs, entity declarations and document resource references are rejected. The partwise parser keeps one cursor per part with backup and forward events, actual triplet and dotted durations, explicit note spelling, two staves, voices, keys and meter. Ties extend the performed note and retain links to the written continuations. Graph expansion maps each performed measure occurrence to its written measure. Common repeats with numbered endings, D.C. al Fine and named, bar-boundary D.S. and Coda markers are recognized. Conditional, mid-measure, combined repeat/jump and text-only jumps are rejected with an import diagnosis. Grace/cue notes, transposing and unpitched parts, composite meters and complex measure styles are outside the supported profile. Expressive marks such as wedges and swing produce a compatibility notice.
+
+The engine uses immutable note attacks and releases in musical units, with a piecewise tempo map for conversion to elapsed seconds. MIDI stores source ticks and PPQ. MusicXML stores quarter-note units, with separate written and performed locations. Missing tempo and velocity default to 120 beats per minute and velocity 72 for MusicXML. MIDI uses the Standard MIDI File default 120 BPM.
+
+Phase 1 checks are run with `node scripts/score-practice-test.cjs` and the Android TypeScript and QA Kotlin builds. The hand-authored fixtures compare actual pitch, channel, duration, onset, staff, voice, tempo, pedal and repeat order.
