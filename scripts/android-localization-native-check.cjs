@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
 const c = require('./android-localization-native-contract.cjs')
+const score = require('./android-score-practice-contract.cjs')
 const tests = [], test = (id, name, run) => tests.push({ id, name, run })
 const manifest = c.read('android/app/src/main/AndroidManifest.xml')
 const main = q => `android/app/src/main/res/${q}/strings.xml`
@@ -59,12 +60,14 @@ test('NATIVE-L10', 'Web preference/infrastructure/bridge files remain byte-froze
   const analysisFiles = analysis.allowedPaths.filter(file => file.startsWith('src/') || file.endsWith('/androidPersistenceCore.ts'))
   for (const file of analysisFiles) assert.equal(analysis.normalize(file, c.read(file)), c.old(file), file + ' only the exact approved analysis extension')
   c.git(['diff', '--exit-code', c.base, '--', 'prototype', 'src', 'capacitor.config.ts', ...cleanup.allowedPaths.map(file => ':(exclude)' + file), ...analysisFiles.map(file => ':(exclude)' + file), ...analysis.additionPaths.map(file => ':(exclude)' + file),
-    ':(exclude)' + selector.selectorPath, ':(exclude)' + selector.resourcesPath, ':(exclude)' + selector.stylesPath, ...exitPaths.map(file => ':(exclude)' + file), ...englishPaths.map(file => ':(exclude)' + file), ...exit.reviewedAdditionPaths.map(file => ':(exclude)' + file)])
+    ':(exclude)' + selector.selectorPath, ':(exclude)' + selector.resourcesPath, ':(exclude)' + selector.stylesPath, ...exitPaths.map(file => ':(exclude)' + file), ...englishPaths.map(file => ':(exclude)' + file), ...exit.reviewedAdditionPaths.map(file => ':(exclude)' + file), ...score.exclusions])
 })
 test('NATIVE-L11', 'no per-app locale sync/configuration override/recreate implementation', () => {
   const source = Object.keys(c.literalPolicies).map(f => c.read(c.nativeDir + f)).join('\n')
   assert.doesNotMatch(source, /LocaleManager|setApplicationLocales|LocaleListCompat|updateConfiguration|attachBaseContext|createConfigurationContext|\.recreate\s*\(/)
-  c.git(['diff', '--exit-code', c.base, '--', 'android/app/src/main/java/com/pianofundamentals/trainer/MainActivity.java', 'android/app/src/main/AndroidManifest.xml'])
+  score.assertDelta()
+  assert.equal(c.read(score.activity), c.old(score.activity))
+  c.git(['diff', '--exit-code', c.base, '--', 'android/app/src/main/AndroidManifest.xml'])
 })
 test('NATIVE-L12', 'Theme native runtime/trust/storage/schema behavior frozen', () => {
   for (const f of Object.keys(c.literalPolicies).filter(f => /Theme/.test(f))) assert.equal(c.read(c.nativeDir + f), c.old(c.nativeDir + f))

@@ -53,7 +53,10 @@ export class ScoreCoach {
       this.changed()
     })
     this.transport.completed=loop=>{
-      this.timed?.complete()
+      if (options.mode==='performance') {
+        const missed=this.timed?.complete()
+        if (missed) this.mark('missed',missed.pitch)
+      }
       if (loop) {this.transport.stop();this.configure(options)}
       else this.disengage()
     }

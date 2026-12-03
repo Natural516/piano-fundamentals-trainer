@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { chromium } = require('@playwright/test')
+const { chromium, expect } = require('@playwright/test')
 const { xml } = require('./score-practice-test.cjs')
 const bank = process.argv[2] && path.resolve(process.argv[2])
 const entry = [
@@ -13,20 +13,11 @@ const entry = [
   "import { scorePracticeResources } from '/src/score/resources.ts'",
   "const i18n=createInstance().use(initReactI18next)",
   "await i18n.init({lng:'en',fallbackLng:false,resources:{en:{scorePractice:scorePracticeResources.en}}})",
-  "createRoot(document.getElementById('score-test-root')).render(React.createElement(ScorePractice,{onBack(){}}))"
+  "createRoot(document.getElementById('score-test-root')).render(React.createElement(ScorePractice,{onBack(){},midi:window.scoreTestMidi}))"
 ].join('\n')
-const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body><div id="score-test-root"></div><script type="module">
-import React from '/@fs/${path.resolve('node_modules/react/index.js').replaceAll('\\','/')}';
-import { createRoot } from '/@fs/${path.resolve('node_modules/react-dom/client.js').replaceAll('\\','/')}';
-import { initReactI18next } from '/@fs/${path.resolve('node_modules/react-i18next/dist/es/index.js').replaceAll('\\','/')}';
-import { createInstance } from '/@fs/${path.resolve('node_modules/i18next/dist/esm/i18next.js').replaceAll('\\','/')}';
-import { ScorePractice } from '/src/score/ScorePractice.tsx';
-import { scorePracticeResources } from '/src/score/resources.ts';
-const i18n = createInstance().use(initReactI18next);
-await i18n.init({lng:'en',fallbackLng:false,resources:{en:{scorePractice:scorePracticeResources.en}}});
-createRoot(document.getElementById('score-test-root')).render(React.createElement(ScorePractice,{onBack(){}}));
-</script></body></html>`
+const overlay = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"></head><body><div id="score-test-root"></div>
+<script type="module" src="/@id/virtual:score-test"></script></body></html>`
 
 ;(async () => {
   const { createServer } = await import('vite')
@@ -40,7 +31,7 @@ createRoot(document.getElementById('score-test-root')).render(React.createElemen
       server.middlewares.use(async (req,res,next)=>{
         if (req.url==='/score-test') {
           res.setHeader('Content-Type','text/html')
-          res.end(await server.transformIndexHtml('/score-test',overlay.replace(/<script type="module">[\s\S]*?<\/script>/,'<script type="module" src="/@id/virtual:score-test"></script>')))
+          res.end(await server.transformIndexHtml('/score-test',overlay))
         } else if (bank && /^\/__score_bank__\/samples\/[a-zA-Z0-9_-]+\.flac$/.test(req.url)) {
           const file = path.join(bank,'samples',path.basename(req.url))
           res.setHeader('Content-Type','audio/flac')
@@ -59,6 +50,21 @@ createRoot(document.getElementById('score-test-root')).render(React.createElemen
     const work={id:'test',title:'Counterpoint exercise',filename:'test.musicxml',composer:'Test author',format:'musicxml',seconds:8,importedAt:1}
     const manifest=bank?JSON.parse(fs.readFileSync(path.join(bank,'manifest.json'),'utf8')):null
     await page.addInitScript(({work, data, manifest})=>{
+      let eventId=0
+      const events=new Set(), boundaries=new Set()
+      window.scoreTestMidi={
+        midiReady:true, midiSource:'bluetooth', midiBoundaryVersion:1,
+        subscribe(listener){boundaries.add(listener);return ()=>boundaries.delete(listener)},
+        midiRouter:{readWatermark:()=>eventId,subscribe(listener){events.add(listener);return ()=>events.delete(listener)}},
+        emit(pitch,type='noteOn'){
+          if(!this.midiReady)return
+          for(const listener of events)listener({id:++eventId,type,midiNumber:pitch,velocity:83,timestamp:performance.now()}, {})
+        },
+        connect(ready){
+          this.midiReady=ready;this.midiBoundaryVersion++
+          for(const listener of boundaries)listener()
+        }
+      }
       window.androidBridge = {}
       window.Capacitor = {
         convertFileSrc: p=>p,
@@ -113,7 +119,38 @@ createRoot(document.getElementById('score-test-root')).render(React.createElemen
       await page.getByRole('button',{name:'Sheet music',exact:true}).click()
       await page.locator('.score-sheet-body svg').first().waitFor()
     }
+    await page.getByRole('button',{name:'Stop',exact:true}).click()
+    const mode=page.getByRole('combobox',{name:'Mode'})
+    const seek=page.getByRole('slider',{name:'Position'})
+    const start=page.getByRole('button',{name:'Play',exact:true})
+    await mode.selectOption('wait')
+    await start.click()
+    const wait=page.getByText('Play the highlighted notes',{exact:true})
+    await wait.waitFor()
+    assert.equal(await seek.inputValue(),'0')
+    await page.evaluate(()=>window.scoreTestMidi.emit(61))
+    await page.locator('[data-result="wrong"]').waitFor()
+    assert.equal(await seek.inputValue(),'0')
+    await page.evaluate(()=>{window.scoreTestMidi.emit(62);window.scoreTestMidi.emit(62,'noteOff')})
+    await expect.poll(async()=>Number(await seek.inputValue())).toBeGreaterThanOrEqual(0.49)
+    await wait.waitFor()
+    const beforeChord=Number(await seek.inputValue())
+    await page.evaluate(()=>{for(const pitch of [62,66,50])window.scoreTestMidi.emit(pitch)})
+    await expect.poll(async()=>Number(await seek.inputValue())).toBeGreaterThan(beforeChord)
+    await page.evaluate(()=>window.scoreTestMidi.connect(false))
+    await wait.waitFor({state:'hidden'})
+    const disconnected=await seek.inputValue()
+    await page.evaluate(()=>window.scoreTestMidi.connect(true))
+    await page.waitForTimeout(240)
+    assert.equal(await seek.inputValue(),disconnected,'reconnect does not resume')
+    await page.getByRole('button',{name:'Stop',exact:true}).click()
+    await mode.selectOption('performance')
+    await start.click()
+    await page.locator('[data-result="missed"]').waitFor()
+    assert.ok(Number(await seek.inputValue())>0)
+    await page.getByRole('button',{name:'Stop',exact:true}).click()
     assert.deepEqual(errors,[])
     console.log('PASS complete MusicXML SVG, visible cursor, Canvas fit at three viewport sizes, position preserved across views, imported FLAC playback: '+Boolean(bank))
+    console.log('PASS injected routed events: Wait retry, chord progress, pause on disconnect, explicit reconnection, Performance misses without stopping')
   } finally { await browser.close();await server.close() }
 })().catch(error=>{console.error(error);process.exitCode=1})

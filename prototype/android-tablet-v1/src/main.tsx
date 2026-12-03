@@ -1,6 +1,5 @@
-import { Component, StrictMode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ErrorInfo, type ReactNode } from 'react'
+import { Component, StrictMode, Suspense, createContext, lazy, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ScorePractice } from './score/ScorePractice'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { MusicStaffRenderer as BaseMusicStaffRenderer } from '../../../src/shared/musicNotation/MusicStaffRenderer'
@@ -151,6 +150,9 @@ import './styles.css'
 import { SightHistoryAnalysis, SightSessionNoteAnalysis, sightSessionFromHistory, presentSightHistoryAverage } from './SightReadingAnalysis'
 
 declare const __QA_BUILD__: boolean
+declare const __SCORE_PRACTICE__: boolean
+const SCORE_PRACTICE_ENABLED = typeof __SCORE_PRACTICE__ !== 'undefined' && __SCORE_PRACTICE__
+const ScorePractice = lazy(() => import('./score/ScorePractice').then(module => ({ default: module.ScorePractice })))
 declare const __ANDROID_VERSION_CODE__: number
 declare const __ANDROID_VERSION_NAME__: string
 
@@ -469,7 +471,7 @@ function navigate(screen: ScreenId): void {
 function readScreen(): ScreenId {
   const value = window.location.hash.replace(/^#\/?/, '') as ScreenId
   if (__QA_BUILD__ && value === 'update') return 'settings'
-  if (value === 'score-practice' && (__QA_BUILD__ || import.meta.env.DEV)) return value
+  if (value === 'score-practice' && SCORE_PRACTICE_ENABLED) return value
   return screens.some((screen) => screen.id === value) ? value : 'home'
 }
 
@@ -779,13 +781,15 @@ function PracticeHubScreen({
   chordPersistence,
   intervalSettingsReady,
   settings,
-  theme
+  theme,
+  scorePracticeEnabled = false
 }: {
   chordHistory: ChordPersistenceSnapshot
   chordPersistence: ChordReportPersistenceCoordinator
   intervalSettingsReady: boolean
   settings: SightReadingSettings
   theme: ThemeDefinition
+  scorePracticeEnabled?: boolean
 }): JSX.Element {
   const { t } = useTranslation('practice')
   const { runtime } = useMidiUi()
@@ -861,7 +865,7 @@ function PracticeHubScreen({
             </> : <Icon name="chevron" />}
           </button>
         </div>
-        {(__QA_BUILD__ || import.meta.env.DEV) && <button className="secondary-action score-hub-entry" type="button" onClick={() => navigate('score-practice')}>{t('scorePractice:title')}</button>}
+        {scorePracticeEnabled && <button className="secondary-action" type="button" onClick={() => navigate('score-practice')}>{t('scorePractice:title')}</button>}
       </section>
     </ProductFrame>
   )
@@ -4054,9 +4058,9 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
 
   const content = (() => {
     switch (screen) {
-      case 'score-practice': return <ScorePractice onBack={() => navigate('practice')} midi={runtime} onMidiSetup={() => openAuxiliary('midi')} />
+      case 'score-practice': return <Suspense fallback={null}><ScorePractice onBack={() => navigate('practice')} midi={runtime} onMidiSetup={() => openAuxiliary('midi')} /></Suspense>
       case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
-      case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} />
+      case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} />
       case 'tools': return <ToolsHubScreen theme={activeTheme} />
       case 'chord-query-tool': return <ChordQueryToolScreen theme={activeTheme} />
       case 'scale-key-signature-tool': return <ScaleKeySignatureToolScreen theme={activeTheme} />
@@ -4152,7 +4156,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
           <PersistenceErrorNotice runtime={runtime} />
           <ChordPersistenceErrorNotice persistence={chordPersistenceSnapshot} />
           <IntervalPersistenceErrorNotice coordinator={intervalPersistence} persistence={intervalPersistenceSnapshot} />
-          {SHOW_DEVELOPMENT_TOOLS ? (
+          {SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' ? (
             <ReviewDock
               active={screen}
               chordCaseId={chordCaseId}

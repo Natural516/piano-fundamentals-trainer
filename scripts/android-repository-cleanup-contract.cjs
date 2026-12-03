@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process')
 const manifest = require('./android-repository-cleanup-manifest.json')
+const score = require('./android-score-practice-contract.cjs')
 const root = path.resolve(__dirname, '..'), base = 'a6a2cfc996ee9a03744c7fcd38cf553ebd07ff08'
 assert.equal(manifest.base, base, 'fixed published source; never current HEAD')
 assert.equal(require('node:crypto').createHash('sha256').update(JSON.stringify(manifest)).digest('hex'), 'db890bf029c791911ae0a048d2c254d075558c352b4024743ff58685ddb376ab', 'explicit reviewed inventory; cannot widen exclusions')
@@ -12,7 +13,7 @@ const nativeTestPath = 'android/app/src/test/java/com/pianofundamentals/trainer/
 const currentPath = file => migrations[file] ?? file
 const historicalPath = file => reverse[file] ?? file
 function normalize(file, source) {
-  source = require('./android-sight-slow-ranking-contract.cjs').normalize(file, clean(source))
+  source = require('./android-sight-slow-ranking-contract.cjs').normalize(file, score.normalize(file, clean(source)))
   file = historicalPath(file)
   if(file === nativeTestPath) source = source
     .replace('assertEquals("1.7.2", BuildConfig.VERSION_NAME)', 'assertEquals("1.6.0", BuildConfig.VERSION_NAME)')
@@ -49,6 +50,7 @@ const allowedPaths = [...retired, ...Object.values(migrations), ...manifest.impo
 let verified = false
 function assertCleanupDelta() {
   if (verified) return
+  score.assertDelta()
   const tree = execFileSync('git', ['ls-tree','-r',base], {cwd:root,encoding:'utf8'}).trim().split('\n').map(line => {const [header,file]=line.split('\t'); return {file,blob:header.split(' ')[2]}})
   const blobs = new Map(tree.map(x=>[x.file,x.blob]))
   for (const item of manifest.retired) {
@@ -70,7 +72,7 @@ function assertCleanupDelta() {
       assert.equal(hash,blobs.get(file),file+' unchanged')
     }
   }
-  const expected = JSON.parse(old('package.json')), actual = JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'))
+  const expected = JSON.parse(old('package.json')), actual = JSON.parse(read('package.json'))
   delete expected.main; delete expected.build
   expected.description = 'Piano Fundamentals Trainer for Android tablets: MIDI practice, theory tools and practice history.'
   for(const key of manifest.removedScripts) delete expected.scripts[key]
@@ -79,7 +81,7 @@ function assertCleanupDelta() {
   expected.scripts['test:android-repository-cleanup'] = 'node scripts/android-repository-cleanup-check.cjs'
   expected.scripts['test:android-music-notation'] = 'node scripts/android-music-notation-check.cjs'
   assert.deepEqual(actual,expected,'only reviewed desktop metadata/commands/dependencies removed')
-  const before = JSON.parse(old('package-lock.json')), after = JSON.parse(fs.readFileSync(path.join(root,'package-lock.json'),'utf8'))
+  const before = JSON.parse(old('package-lock.json')), after = JSON.parse(read('package-lock.json'))
   for(const [name,entry]of Object.entries(after.packages)) if(name) {
     assert.ok(before.packages[name], name+' no new dependency')
     for(const field of ['version','resolved','integrity']) assert.equal(entry[field],before.packages[name][field],name+' unchanged '+field)

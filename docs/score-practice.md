@@ -13,3 +13,16 @@ MusicXML uses a strict streaming XML tokenizer with bounded depth, element count
 The engine uses immutable note attacks and releases in musical units, with a piecewise tempo map for conversion to elapsed seconds. MIDI stores source ticks and PPQ. MusicXML stores quarter-note units, with separate written and performed locations. Missing tempo and velocity default to 120 beats per minute and velocity 72 for MusicXML. MIDI uses the Standard MIDI File default 120 BPM.
 
 Phase 1 checks are run with `node scripts/score-practice-test.cjs` and the Android TypeScript and QA Kotlin builds. The hand-authored fixtures compare actual pitch, channel, duration, onset, staff, voice, tempo, pedal and repeat order.
+
+## Presentation and practice
+
+The QA Practice Hub opens a separate library. Its player and settings load on demand. The Canvas waterfall draws a moving time window using binary indexes for notes that started before the viewport. MusicXML also renders as interactive SVG through OpenSheetMusicDisplay. The cursor and highlighted noteheads resolve written measure and note occurrences from the same performed clock.
+
+Playback uses the sampler regardless of MIDI connection. Wait and Performance subscribe to the existing routed MIDI stream. Wait groups identical score onsets or nearby MIDI attacks within 32 ms and captures chord presses within a 145 ms window. Performance uses speed-scaled time tolerance and disjoint repeated-note slots. MIDI files without clear hands support manual source assignments. Follow modes have no exercise History writes. Software input sound defaults off. Background or focus loss pauses playback, and MIDI device changes pause active follow modes.
+
+## QA verification
+
+- Run `node scripts/score-practice-test.cjs` for parsing, exact note facts, scheduling and matcher tests.
+- Run `node scripts/score-practice-ui-test.cjs <unpacked-QA-soundbank-directory>` for automated view, resizing and real FLAC decoding validation with a mocked Android bridge.
+- Build with `npm run android:apk:qa` and verify with `npm run android:verify:qa`. Install only the verified QA app. Import an authored score and the signed QA soundbank through Android Downloads. Use a real controller for follow validation.
+- Native bridge registration requires the debuggable `.qa` package. Vite production mode disables the Score Practice route.

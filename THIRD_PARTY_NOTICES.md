@@ -2,6 +2,24 @@
 
 This application includes the following local, offline-capable dependencies.
 
+## Score Practice QA
+
+- [OpenSheetMusicDisplay 1.9.7](https://github.com/opensheetmusicdisplay/opensheetmusicdisplay) (BSD-3-Clause) renders MusicXML with VexFlow 1.2.93 (MIT). Its dependencies also include JSZip 3.10.1 (MIT option), loglevel (MIT), typescript-collections (MIT), and VexFlow type declarations (MIT). Optional `gl` tooling serves Node environments.
+- [Saxes 6.0.0](https://github.com/lddubeau/saxes) (ISC) parses XML with xmlchars 2.2.0 (MIT).
+- [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm is distributed separately under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). See [soundbank attribution](docs/score-soundbank.md).
+
+### OpenSheetMusicDisplay license
+
+Copyright 2019 PhonicScore
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ## VexFlow 5.0.0
 
 - Package: `vexflow`

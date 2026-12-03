@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const fs = require('node:fs'), path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const score = require('./android-score-practice-contract.cjs')
 const root = path.resolve(__dirname, '..')
 const base = 'a9938814cf46ad66339b8dadcad07378f0e11b99'
 const nativeDir = 'android/app/src/main/java/com/pianofundamentals/trainer/'
@@ -52,8 +53,9 @@ function assertNativePresentationOnly() {
   assert.equal(normalizeMidi(read(midiPath)), old(midiPath), 'MIDI only permits the two unnamed display fallbacks, no operational change')
   const candidate = require('./android-release-candidate-version-contract.cjs')
   assert.equal(candidate.normalizeCandidateVersion(read(candidate.VERSION_PATH)), old(candidate.VERSION_PATH), 'only exact candidate version metadata differs')
-  git(['diff', '--exit-code', base, '--', 'android', ':(exclude)' + cleanup.nativeTestPath, ':(exclude)' + candidate.VERSION_PATH, ...[...allowedPaths].map(f => ':(exclude)' + f)])
-  for (const file of git(['ls-files', '--others', '--exclude-standard', '--', 'android']).trim().split('\n').filter(Boolean)) assert.ok(allowedPaths.has(file), 'unreviewed native file: ' + file)
+  git(['diff', '--exit-code', base, '--', 'android', ':(exclude)' + cleanup.nativeTestPath, ':(exclude)' + candidate.VERSION_PATH, ...[...allowedPaths].map(f => ':(exclude)' + f), ...score.exclusions])
+  assert.equal(read(score.activity), old(score.activity))
+  for (const file of git(['ls-files', '--others', '--exclude-standard', '--', 'android']).trim().split('\n').filter(Boolean)) assert.ok(allowedPaths.has(file) || Object.hasOwn(score.nativeAdditions, file), 'unreviewed native file: ' + file)
 }
 // Reviewed ownership: no file in this list directly renders a native dialog/toast/notification.
 // Bridge keys/reasons/messages and parser/security/storage diagnostics are not UI translations.
@@ -73,6 +75,8 @@ const literalPolicies = {
   'BluetoothMidiStatePolicy.kt': 'Frozen MIDI state/reason identifiers',
   'MidiInputConnectionPolicy.kt': 'Frozen input/state/generation identifiers',
   'MidiCandidateIdentityPolicy.kt': 'Frozen candidate/device/transport identity normalization (not display-name localization)',
+  'ScoreLibraryPlugin.kt': 'Score file/storage protocol and diagnostic codes localized in Web, with system-owned document picker',
+  'ScoreSoundbankPlugin.kt': 'Score audio resource protocol, archive/network validation and diagnostic codes localized in Web',
   'MainActivity.java': 'Plugin registration and immersive lifecycle; no native presentation literals'
 }
 function literalInventory() {

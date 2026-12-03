@@ -214,7 +214,9 @@ test('byte parser and mature judgement/persistence/signing/updater source stay f
   analysis.assertAnalysisDelta()
   for (const file of frozen) assert.equal(file === candidate.VERSION_PATH ? candidate.normalizeCandidateVersion(read(file)) : analysis.normalize(file, read(file)), execFileSync('git', ['show', `${base}:${file}`], { cwd: root, encoding: 'utf8' }).replace(/\r/g, ''), file)
   const file = 'prototype/android-tablet-v1/src/androidBluetoothMidiCore.ts'; const original = execFileSync('git', ['show', `${base}:${file}`], { cwd: root, encoding: 'utf8' })
-  assert.equal(read(file).replace(/\r/g, '').replace("'bluetooth' | 'usb' | 'development'", "'bluetooth' | 'development'"), original.replace(/\r/g, ''))
+  const score = require('./android-score-practice-contract.cjs')
+  score.assertDelta()
+  assert.equal(score.normalize(file, read(file)).replace(/\r/g, '').replace("'bluetooth' | 'usb' | 'development'", "'bluetooth' | 'development'"), original.replace(/\r/g, ''))
 })
 test('Android product copy is neutral and raw MIDI diagnostics remain QA-only', () => {
   const main = read('prototype/android-tablet-v1/src/main.tsx'); const ui = main.slice(main.indexOf('function MidiScreen'), main.indexOf('function updaterStatusCopy'))

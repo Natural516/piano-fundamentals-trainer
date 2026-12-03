@@ -35,14 +35,14 @@ export function timeline(score: Score): Attack[] {
 // even when it started before the current viewport or seek point.
 export class NoteWindow {
   private readonly maxEnd: number[]
-  constructor(readonly notes: readonly Attack[], audible = true) {
+  constructor(readonly notes: readonly Attack[], private readonly audible = true) {
     let last = 0
     this.maxEnd = notes.map(n => last = Math.max(last, audible ? n.audibleEnd : n.release))
   }
   between(from: number, to: number) {
     const first = floorIndex(this.maxEnd, n=>n, from) + 1
     const last = floorIndex(this.notes, n=>n.onset, to) + 1
-    return this.notes.slice(first,last)
+    return this.notes.slice(first,last).filter(note => (this.audible ? note.audibleEnd : note.release) > from)
   }
 }
 

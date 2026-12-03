@@ -64,7 +64,7 @@ function audit() {
   for (const file of files) {
     const source = read(file), entries = literals(source, file)
     if (!entries.length) continue
-    if (file.startsWith(prefix + 'localization/')) {
+    if (file.startsWith(prefix + 'localization/') || file === prefix + 'score/resources.ts') {
       if (file === prefix + 'localization/LanguageSetting.tsx') {
         require('./android-language-selector-contract.cjs').assertB6PresentationOnly()
         assert.deepEqual(entries.map(entry => entry.value), ['中文'], 'exact approved language autonym, not an untranslated UI string')

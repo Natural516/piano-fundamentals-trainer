@@ -4,6 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const ts = require('typescript')
+const score = require('./android-score-practice-contract.cjs')
 for (const extension of ['.ts', '.tsx']) {
   require.extensions[extension] = (module, filename) => module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: filename
@@ -191,9 +192,12 @@ test('LOC15', 'all migrated resource namespaces have identical nonempty key shap
   assert.deepEqual(keys(zh), keys(en))
   assert.deepEqual(Object.keys(localizationResources.en.midi).filter(key => key.startsWith('devicesFound')), ['devicesFound_one', 'devicesFound_other'])
   assert.equal(localizationResources['zh-CN'].midi.devicesFound, '{{count}} 个候选')
-  assert.equal(zh.length, 150 + 58 + 121 + 19 + 112 + 107 + 148 + 148 - 3 + 11 + 2 + 30) // Exactly three analysis evidence leaves added: clefs and correct samples.
+  const chineseScoreKeys = zh.filter(([key]) => key.startsWith('scorePractice.'))
+  const englishScoreKeys = en.filter(([key]) => key.startsWith('scorePractice.'))
+  assert.ok(chineseScoreKeys.length > 0)
+  assert.equal(zh.length - chineseScoreKeys.length, 150 + 58 + 121 + 19 + 112 + 107 + 148 + 148 - 3 + 11 + 2 + 30)
   for (const locale of ['zh-CN', 'en']) for (const key of ['system', 'chinese', 'english']) assert.equal(Object.hasOwn(localizationResources[locale].settings, key), false)
-  assert.equal(en.length, zh.length + 33) // Sight Analysis has three explicit one/other English plural pairs.
+  assert.equal(en.length - englishScoreKeys.length, zh.length - chineseScoreKeys.length + 33)
   for (const [, value] of [...zh, ...en]) assert.ok(value.trim())
   for (const [key] of en) {
     const [ns, ...parts] = key.split('.')
@@ -338,7 +342,7 @@ test('LOC21', 'MIDI/session/bootstrap stay frozen; only explicit B3 compatibilit
   assert.equal(normalize(slice(main, 'function App(', 'function AndroidAppBootstrap')), normalize(slice(old, 'function App(', 'function AndroidAppBootstrap')))
   assert.equal(normalize(slice(main, 'function AndroidAppBootstrap', '\nconst localizationService')), normalize(slice(old, 'function AndroidAppBootstrap', '\ncreateRoot')))
   for (const file of ['prototype/android-tablet-v1/src/androidBluetoothMidi.ts', 'prototype/android-tablet-v1/src/androidBluetoothMidiCore.ts', 'prototype/android-tablet-v1/src/activePracticeSession.ts', 'prototype/android-tablet-v1/src/practiceKeepAwake.ts']) {
-    assert.equal(normalize(read(file)), normalize(execFileSync('git', ['show', base + ':' + file], { cwd: root, encoding: 'utf8' })), file)
+    assert.equal(normalize(score.normalize(file, read(file))), normalize(execFileSync('git', ['show', base + ':' + file], { cwd: root, encoding: 'utf8' })), file)
   }
   // Preserve the complete Sight implementations outside the two exact legacy-boundary substitutions.
   for (const file of ['src/sightReading/sightReadingNotes.ts', 'prototype/android-tablet-v1/src/sightReadingIntegration.ts']) {

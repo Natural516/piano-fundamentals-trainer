@@ -16,8 +16,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ExternalUrlPlugin.class);
         registerPlugin(PracticeKeepAwakePlugin.class);
         registerPlugin(ThemePackagePlugin.class);
-        registerPlugin(ScoreLibraryPlugin.class);
-        registerPlugin(ScoreSoundbankPlugin.class);
+        if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".qa")) {
+            registerPlugin(ScoreLibraryPlugin.class);
+            registerPlugin(ScoreSoundbankPlugin.class);
+        }
         super.onCreate(savedInstanceState);
         applyImmersiveWindowPolicy();
     }

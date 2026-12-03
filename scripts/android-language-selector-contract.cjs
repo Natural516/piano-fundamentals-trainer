@@ -115,12 +115,13 @@ function assertB6ScopeFrozen() {
   const candidate = require('./android-release-candidate-version-contract.cjs')
   assert.equal(candidate.normalizeCandidateVersion(read(candidate.VERSION_PATH)), old(candidate.VERSION_PATH), 'only the exact candidate version delta is allowed')
   const analysis = require('./android-sight-analysis-contract.cjs'); analysis.assertAnalysisDelta()
+  const score = require('./android-score-practice-contract.cjs'); score.assertDelta()
   const analysisFiles = analysis.allowedPaths.filter(file => file.startsWith('src/') || file.endsWith('/androidPersistenceCore.ts'))
   for (const file of analysisFiles) assert.equal(analysis.normalize(file, read(file)), old(file), file + ': only exact approved analysis extension')
   execFileSync('git', ['diff', '--exit-code', base, '--', 'android', 'prototype', 'src', 'theme-api', 'theme-packages', 'capacitor.config.ts', 'package-lock.json', ...cleanup.allowedPaths.map(file => ':(exclude)' + file), ':(exclude)' + candidate.VERSION_PATH, ...analysisFiles.map(file => ':(exclude)' + file), ...analysis.additionPaths.map(file => ':(exclude)' + file),
-    ':(exclude)' + selectorPath, ':(exclude)' + resourcesPath, ':(exclude)' + stylesPath, ...exitPaths.map(file => ':(exclude)' + file), ...englishPaths.map(file => ':(exclude)' + file), ...exit.reviewedAdditionPaths.map(file => ':(exclude)' + file)], { cwd: root })
+    ':(exclude)' + selectorPath, ':(exclude)' + resourcesPath, ':(exclude)' + stylesPath, ...exitPaths.map(file => ':(exclude)' + file), ...englishPaths.map(file => ':(exclude)' + file), ...exit.reviewedAdditionPaths.map(file => ':(exclude)' + file), ...score.exclusions], { cwd: root })
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', 'android', 'prototype', 'src', 'theme-api', 'theme-packages'], { cwd: root, encoding: 'utf8' }).trim()
-  const reviewedAdditions = new Set([...exit.reviewedAdditionPaths, ...analysis.additionPaths, ...Object.values(cleanup.migrations)])
+  const reviewedAdditions = new Set([...exit.reviewedAdditionPaths, ...analysis.additionPaths, ...Object.values(cleanup.migrations), ...Object.keys(score.nativeAdditions), ...score.webAdditions])
   assert.deepEqual(untracked.split('\n').filter(Boolean).filter(file => !reviewedAdditions.has(file)), [], 'no unreviewed product source/resource additions')
 }
 module.exports = { base, root, selectorPath, resourcesPath, stylesPath, read, assertB6PresentationOnly, restoreLegacySelector, assertB6ScopeFrozen, stripClickChoiceCss }
