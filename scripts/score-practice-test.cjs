@@ -9,6 +9,7 @@ const load = name => require('../prototype/android-tablet-v1/src/score/' + name 
 const { parseMidi } = load('midi')
 const { parseMusicXml } = load('musicxml')
 const { buildClock } = load('model')
+const { Transport, timeline, NoteWindow } = load('transport')
 const track = data => Buffer.concat([Buffer.from('MTrk'), Buffer.from([0,0,data.length >> 8,data.length & 255]), Buffer.from(data)])
 const midi = Buffer.concat([
   Buffer.from('MThd'), Buffer.from([0,0,0,6,0,1,0,2,1,224]),
@@ -76,10 +77,45 @@ const tests = {
     assert.throws(()=>parseMidi(midi.subarray(0,-1)),e=>e.code==='badMidi')
     const smpte = Buffer.from(midi); smpte[12] = 0xe7
     assert.throws(()=>parseMidi(smpte),e=>e.code==='midiFormat')
+  },
+  'sustain changes the audible end without creating a new attack or changing note length': () => {
+    const notes = timeline(parseMidi(midi))
+    assert.deepEqual(notes.map(n=>[n.pitch,n.onset,n.release,n.audibleEnd]),
+      [[60,0,.25,.5],[64,0,.25,.5],[60,.25,.5,.5]])
+    assert.deepEqual(new NoteWindow(notes).between(.26,.27).map(n=>n.pitch),[60,64,60])
+    assert.deepEqual(new NoteWindow(notes,false).between(.26,.27).map(n=>n.pitch),[60])
+  },
+  'shared transport schedules ahead, restores sustained notes on seek and clears on stop': async () => {
+    let now = 100
+    let cleared = 0
+    const scheduled = []
+    const audio = {
+      now:()=>now, prepare:async()=>{}, clear:()=>{cleared++},
+      note:(n,at,end,offset)=>{scheduled.push([n.pitch,at,end,offset]);return true},
+      click:()=>{}
+    }
+    const transport = new Transport(parseMidi(midi),audio)
+    transport.configure({...transport.options,speed:2,start:.26,end:1.4,loop:false})
+    await transport.play()
+    try {
+      assert.equal(scheduled.length,3)
+      assert.deepEqual(scheduled.map(n=>n[0]),[60,64,60])
+      assert.ok(scheduled.every(n=>n[1]>=100.05 && n[2]>n[1]))
+      assert.ok(Math.abs(scheduled[0][3]-.13)<1e-9)
+      now+=.1
+      assert.ok(Math.abs(transport.position-.35)<1e-9)
+      transport.pause()
+      const paused=transport.position
+      now+=7
+      assert.equal(transport.position,paused)
+      transport.stop()
+      assert.equal(transport.position,.26)
+      assert.ok(cleared>=3)
+    } finally { transport.stop() }
   }
 }
 module.exports={tests,load,midi,xml}
-if(require.main===module) {
-  for(const [name,test] of Object.entries(tests)) { test(); console.log('PASS '+name) }
+if(require.main===module) (async()=>{
+  for(const [name,test] of Object.entries(tests)) { await test(); console.log('PASS '+name) }
   console.log(Object.keys(tests).length+' score-practice test groups pass')
-}
+})().catch(error=>{ console.error(error); process.exitCode=1 })

@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PracticeKeepAwakePlugin.class);
         registerPlugin(ThemePackagePlugin.class);
         registerPlugin(ScoreLibraryPlugin.class);
+        registerPlugin(ScoreSoundbankPlugin.class);
         super.onCreate(savedInstanceState);
         applyImmersiveWindowPolicy();
     }
