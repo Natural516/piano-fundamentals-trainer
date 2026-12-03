@@ -18,7 +18,11 @@ Phase 1 checks are run with `node scripts/score-practice-test.cjs` and the Andro
 
 The QA Practice Hub opens a separate library. Its player and settings load on demand. The Canvas waterfall draws a moving time window using binary indexes for notes that started before the viewport. MusicXML also renders as interactive SVG through OpenSheetMusicDisplay. The cursor and highlighted noteheads resolve written measure and note occurrences from the same performed clock.
 
-Playback uses the sampler regardless of MIDI connection. Wait and Performance subscribe to the existing routed MIDI stream. Wait groups identical score onsets or nearby MIDI attacks within 32 ms and captures chord presses within a 145 ms window. Performance uses speed-scaled time tolerance and disjoint repeated-note slots. MIDI files without clear hands support manual source assignments. Follow modes have no exercise History writes. Software input sound defaults off. Background or focus loss pauses playback, and MIDI device changes pause active follow modes.
+Playback uses the sampler regardless of MIDI connection. Wait and Performance subscribe to the existing routed MIDI stream. Wait activates one target immediately and advances synchronously on its correct attack. The view may ease to that target over 100 ms. Grouping uses identical MusicXML onsets or MIDI attacks within 32 ms. A chord accepts distinct attacks within 145 ms, regardless of release. Repeated notes require new attacks. Performance keeps a fixed clock and speed-scaled, disjoint time windows for repeated notes.
+
+In Wait, accompaniment starts at an accepted target and plays opposite-hand attacks through the next target, for up to one real-time second. Advancing, pausing, seeking or looping cuts older accompaniment. The metronome gives cues at accepted beats, and count-in precedes input. MIDI files without clear hands support manual source assignments. Follow modes have no exercise History writes. Software input sound defaults off. Background or focus loss pauses playback, and MIDI device changes pause active follow modes.
+
+The library, preparation, soundbank and player inherit the app's semantic theme tokens. The notation and waterfall are dedicated reading surfaces. The transport occupies fixed space under both views. Feedback and the controls drawer appear on separate layers. Preparation selects mode and display, and the player drawer groups practice, display and sound controls.
 
 ## QA verification
 
@@ -26,3 +30,4 @@ Playback uses the sampler regardless of MIDI connection. Wait and Performance su
 - Run `node scripts/score-practice-ui-test.cjs <unpacked-QA-soundbank-directory>` for automated view, resizing and real FLAC decoding validation with a mocked Android bridge.
 - Build with `npm run android:apk:qa` and verify with `npm run android:verify:qa`. Install only the verified QA app. Import an authored score and the signed QA soundbank through Android Downloads. Use a real controller for follow validation.
 - Native bridge registration requires the debuggable `.qa` package. Vite production mode disables the Score Practice route.
+- The [standalone MIDI QA companion](../tools/score-midi-qa/README.md) exercises the Android MIDI input path and measures the tablet's layout.

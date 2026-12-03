@@ -178,7 +178,7 @@ const tests = {
       assert.ok(restarted.every(note=>note.offset>0 && note.end>note.at))
     } finally { transport.stop() }
   },
-  'wait chords require bounded held attacks; wrong notes retry and ties do not reattack': () => {
+  'wait chords require bounded onsets; wrong notes retry and ties do not reattack': () => {
     const notes=timeline(parseMidi(midi))
     const judge=new WaitJudge(notes,'midi')
     judge.reset(0,10)
@@ -186,11 +186,9 @@ const tests = {
     assert.equal(judge.press(65,100,11),'wrong')
     assert.equal(judge.press(60,110,12),'partial')
     assert.equal(judge.press(64,290,13),'partial')
-    judge.onRelease(64)
-    assert.equal(judge.press(60,300,14),'partial')
-    assert.equal(judge.press(64,340,15),'complete')
+    assert.equal(judge.press(60,300,14),'complete')
     assert.equal(judge.target.onset,.25)
-    assert.equal(judge.press(60,350,15),'ignored')
+    assert.equal(judge.press(60,350,14),'ignored')
     assert.equal(judge.press(60,400,16),'complete')
     assert.equal(judge.target,undefined)
     const score=parseMusicXml(xml)

@@ -34,23 +34,20 @@ export class WaitJudge {
   private cursor=0
   private accepted=new Map<number,number>()
   private lastEvent=0
-  private held=new Set<number>()
   readonly marks=new Map<number,Mark>()
   constructor(notes:readonly Attack[],format:Score['format']) { this.groups=groupAttacks(notes,format) }
   get target(){return this.groups[this.cursor]}
   reset(position:number,watermark=0) {
     this.cursor=floorIndex(this.groups,g=>g.onset,position-1e-7)+1
     this.lastEvent=watermark
-    this.accepted.clear();this.held.clear();this.marks.clear()
+    this.accepted.clear();this.marks.clear()
   }
-  onRelease(pitch:number){this.held.delete(pitch);this.accepted.delete(pitch)}
-  clearAttempt() {this.accepted.clear();this.held.clear()}
+  clearAttempt() {this.accepted.clear()}
   press(pitch:number, timestamp:number, id:number):'ignored'|'wrong'|'partial'|'complete' {
     if (!this.target || id<=this.lastEvent) return 'ignored'
     this.lastEvent=id
-    this.held.add(pitch)
     const pitches=new Set(this.target.notes.map(n=>n.pitch))
-    for (const [matched,at] of this.accepted) if (timestamp-at>145 || !this.held.has(matched)) this.accepted.delete(matched)
+    for (const [matched,at] of this.accepted) if (timestamp-at>145) this.accepted.delete(matched)
     if (!pitches.has(pitch)) return 'wrong'
     this.accepted.set(pitch,timestamp)
     if (this.accepted.size!==pitches.size) return 'partial'

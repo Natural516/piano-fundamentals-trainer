@@ -121,6 +121,17 @@ export class Transport {
   }
   stop() { this.pause(this.options.start) }
   seek(position: number) { this.pause(Math.max(this.options.start,Math.min(this.options.end,position))) }
+  setPracticePosition(position: number) {
+    if (this.playing) return
+    this.basePosition = Math.max(this.options.start, Math.min(this.options.end, position))
+    this.visualChange()
+  }
+
+  practiceClick(previous: number, next: number) {
+    const index = floorIndex(this.clickTimes, beat => beat.at, next + 1e-7)
+    const beat = this.clickTimes[index]
+    if (beat && beat.at > previous + 1e-7) this.audio.click(this.audio.now(), beat.accent)
+  }
   configure(options: TransportOptions) {
     const position = this.position
     this.pause()

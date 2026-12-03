@@ -1,0 +1,5 @@
+<devices>
+    <device name="Score MIDI QA" manufacturer="Piano Fundamentals QA" product="Score MIDI QA">
+        <output-port name="Playback" />
+    </device>
+</devices>

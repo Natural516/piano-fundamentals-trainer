@@ -865,7 +865,16 @@ function PracticeHubScreen({
             </> : <Icon name="chevron" />}
           </button>
         </div>
-        {scorePracticeEnabled && <button className="secondary-action" type="button" onClick={() => navigate('score-practice')}>{t('scorePractice:title')}</button>}
+        {scorePracticeEnabled && (
+          <button className="module-card" style={{ minHeight: 88, width: '100%' }} type="button" onClick={() => navigate('score-practice')}>
+            <span className="module-card__icon"><Icon name="book" size={26} /></span>
+            <span className="module-card__copy">
+              <strong>{t('scorePractice:title')}</strong>
+              <span>{t('scorePractice:importHint')}</span>
+            </span>
+            <Icon name="chevron" />
+          </button>
+        )}
       </section>
     </ProductFrame>
   )

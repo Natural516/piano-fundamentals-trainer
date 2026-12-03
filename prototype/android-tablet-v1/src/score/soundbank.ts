@@ -215,6 +215,9 @@ export class PianoAudio implements ScoreAudio {
     try { voice.node.stop() } catch { /* already stopped */ }
     this.voices.delete(voice)
   }
+  clearScheduled() {
+    for (const voice of this.voices) if (!voice.live) this.kill(voice)
+  }
   clear() {
     for (const voice of this.voices) this.kill(voice)
     this.live.clear()

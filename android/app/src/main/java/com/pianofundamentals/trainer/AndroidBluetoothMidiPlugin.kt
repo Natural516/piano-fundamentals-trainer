@@ -151,7 +151,7 @@ class AndroidBluetoothMidiPlugin : Plugin() {
 
     private val midiDeviceCallback = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(info: MidiDeviceInfo) {
-            if (info.type == MidiDeviceInfo.TYPE_BLUETOOTH || info.type == MidiDeviceInfo.TYPE_USB) {
+            if (info.type == MidiDeviceInfo.TYPE_BLUETOOTH || isWiredMidi(info)) {
                 mainHandler.post {
                     candidateIdentity.deviceAdded(info.id)
                     addMidiManagerCandidate(info)
@@ -324,7 +324,7 @@ class AndroidBluetoothMidiPlugin : Plugin() {
         // Resolve after closing: a Bluetooth handle owned by the old connection is now invalid.
         val visible = visibleMidiDevices()
         val freshInfoId = candidateIdentity.freshNativeId(selected.id, visible.map {
-            MidiCandidateIdentityPolicy.Entry(if (it.type == MidiDeviceInfo.TYPE_USB) "usb" else "bluetooth",
+            MidiCandidateIdentityPolicy.Entry(if (isWiredMidi(it)) "usb" else "bluetooth",
                 safeBluetoothAddress(associatedBluetoothDevice(it)), it.id)
         })
         val freshInfo = visible.firstOrNull { it.id == freshInfoId }
@@ -448,6 +448,13 @@ class AndroidBluetoothMidiPlugin : Plugin() {
         }
     }
 
+    // The QA fixture uses the existing wired MidiManager path, including generation and delivery checks.
+    private fun isWiredMidi(info: MidiDeviceInfo): Boolean = info.type == MidiDeviceInfo.TYPE_USB ||
+        (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "com.pianofundamentals.trainer.qa" &&
+            info.type == MidiDeviceInfo.TYPE_VIRTUAL &&
+            info.properties.getString(MidiDeviceInfo.PROPERTY_NAME) == "Score MIDI QA" &&
+            info.properties.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER) == "Piano Fundamentals QA")
+
     private fun visibleMidiDevices(): List<MidiDeviceInfo> {
         val manager = midiManager ?: return emptyList()
         val devices: Collection<MidiDeviceInfo> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -456,7 +463,7 @@ class AndroidBluetoothMidiPlugin : Plugin() {
             @Suppress("DEPRECATION")
             manager.devices.asList()
         }
-        return devices.filter { it.type == MidiDeviceInfo.TYPE_USB ||
+        return devices.filter { isWiredMidi(it) ||
             (it.type == MidiDeviceInfo.TYPE_BLUETOOTH && environmentBlockState() == null) }
     }
 
@@ -515,7 +522,7 @@ class AndroidBluetoothMidiPlugin : Plugin() {
             product = properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT),
             source = "midiManager",
             serviceUuids = if (info.type == MidiDeviceInfo.TYPE_BLUETOOTH) listOf(MIDI_SERVICE_UUID) else emptyList(),
-            transport = if (info.type == MidiDeviceInfo.TYPE_USB) "usb" else "bluetooth",
+            transport = if (isWiredMidi(info)) "usb" else "bluetooth",
             bluetoothDevice = bluetoothDevice,
             midiDeviceInfo = info,
             outputPorts = info.ports.filter { it.type == MidiDeviceInfo.PortInfo.TYPE_OUTPUT }

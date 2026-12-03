@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buildClock, floorIndex, type Score } from './model'
 import { NoteWindow, type Attack } from './transport'
@@ -11,7 +11,7 @@ export interface VisualFeedback {
   wrong: number | null
 }
 export const emptyFeedback: VisualFeedback = { current:new Set(),marks:new Map(),keys:new Set(),wrong:null }
-const colors = {left:'#70b5fa',right:'#b798fa',unassigned:'#a3b6cd',current:'#ffc969',correct:'#62e0ae',missed:'#ff7f88'}
+const colors = {left:'#81adca',right:'#8ac5aa',unassigned:'#b4c1bd',current:'#f1c783',correct:'#8ee2b6',missed:'#ef9198'}
 const blackKey = (pitch:number) => [1,3,6,8,10].includes(pitch%12)
 
 export function keyGeometry(low:number,high:number,width:number) {
@@ -44,6 +44,8 @@ export function Waterfall({ notes, read, ratio, fall, low, high, hand }: {
     const ctx=node?.getContext('2d',{alpha:false})
     if (!node || !ctx) return
     let frame=0,w=0,h=0,dpr=1
+    let geometry: ReturnType<typeof keyGeometry> = []
+    let previousRange = ''
     const resize=new ResizeObserver(entries=>{
       const {width,height}=entries[0].contentRect
       dpr=Math.min(devicePixelRatio,2)
@@ -58,13 +60,17 @@ export function Waterfall({ notes, read, ratio, fall, low, high, hand }: {
       const {position,feedback}=read()
       const pianoHeight=Math.max(35,Math.min(135,h*ratio))
       const line=h-pianoHeight
+      const keyboardStart=String(Math.round(line*100)/100)
+      if (node.dataset.keyboardStart!==keyboardStart) node.dataset.keyboardStart=keyboardStart
       const ahead=4/fall
       const perSecond=line/ahead
-      const keys=keyGeometry(low,high,w)
+      const range = [low,high,w].join(':')
+      if (range!==previousRange) {geometry=keyGeometry(low,high,w);previousRange=range}
+      const keys = geometry
       ctx.setTransform(dpr,0,0,dpr,0,0)
-      ctx.fillStyle='#101722';ctx.fillRect(0,0,w,h)
+      ctx.fillStyle='#162023';ctx.fillRect(0,0,w,h)
       for (const key of keys) if (!key.black) {
-        ctx.fillStyle=key.pitch%12===0?'#26374d':'#1d293b'
+        ctx.fillStyle=key.pitch%12===0?'#344449':'#1f2b2e'
         ctx.fillRect(key.x,0,1,line)
       }
       const sounding=new Map<number,string>()
@@ -78,7 +84,10 @@ export function Waterfall({ notes, read, ratio, fall, low, high, hand }: {
         if (top<bottom) {
           const inset=Math.min(1.5,key.w/5)
           ctx.fillStyle=color
-          ctx.fillRect(key.x+inset,top,Math.max(1,key.w-2*inset),Math.max(2,bottom-top))
+          const width=Math.max(1,key.w-2*inset),height=Math.max(2,bottom-top)
+          ctx.beginPath()
+          ctx.roundRect(key.x+inset,top,width,height,Math.min(3,width/2,height/2))
+          ctx.fill()
           if (mark) {
             ctx.strokeStyle='#0b111a';ctx.lineWidth=Math.min(2,key.w/4)
             ctx.beginPath()
@@ -89,13 +98,13 @@ export function Waterfall({ notes, read, ratio, fall, low, high, hand }: {
         }
         if (note.onset<=position+1e-5 && (position<note.release || mark==='current')) sounding.set(note.pitch,color)
       }
-      ctx.fillStyle='#ffd182';ctx.fillRect(0,line-2,w,2)
+      ctx.fillStyle='#98bba9';ctx.fillRect(0,line-1,w,1)
       for (const key of [...keys.filter(k=>!k.black),...keys.filter(k=>k.black)]) {
         const height=key.black?pianoHeight*.61:pianoHeight
         ctx.fillStyle=feedback.wrong===key.pitch?colors.missed:feedback.keys.has(key.pitch)?colors.correct:
-          sounding.get(key.pitch)??(key.black?'#1b2434':'#ecedf3')
+          sounding.get(key.pitch)??(key.black?'#222a2e':'#f0eee7')
         ctx.fillRect(key.x,line,key.w-.6,height)
-        ctx.strokeStyle='#263145';ctx.strokeRect(key.x,line,key.w-.6,height)
+        ctx.strokeStyle='#4b5150';ctx.strokeRect(key.x,line,key.w-.6,height)
         if (!key.black && key.pitch%12===0 && key.w>=12) {
           ctx.fillStyle='#343949';ctx.font='10px system-ui';ctx.textAlign='center'
           ctx.fillText('C'+(key.pitch/12-1),key.x+key.w/2,h-7,key.w)
@@ -122,8 +131,8 @@ function staffNumbers(xml:string) {
   })
 }
 
-export function StaffScore({ xml, score, position, zoom, notes, feedback, seek }: {
-  xml:string; score:Score; position:number; zoom:number; notes:readonly Attack[]; feedback:VisualFeedback; seek:(seconds:number)=>void
+export function StaffScore({ xml, score, position, navigation, zoom, notes, feedback, seek }: {
+  xml:string; score:Score; position:number; navigation:number; zoom:number; notes:readonly Attack[]; feedback:VisualFeedback; seek:(seconds:number)=>void
 }) {
   const {t}=useTranslation('scorePractice')
   const scroller=useRef<HTMLDivElement>(null)
@@ -148,8 +157,8 @@ export function StaffScore({ xml, score, position, zoom, notes, feedback, seek }
     setFailure(false);setReady(false);setLayouts([])
     void import('opensheetmusicdisplay').then(async ({OpenSheetMusicDisplay})=>{
       if (cancelled) return
-      const instance=new OpenSheetMusicDisplay(mount,{autoResize:false,backend:'svg',drawTitle:true,
-        drawComposer:true,drawFromMeasureNumber:1,drawPartNames:false,disableCursor:true})
+      const instance=new OpenSheetMusicDisplay(mount,{autoResize:false,backend:'svg',drawTitle:false,
+        drawComposer:false,drawFromMeasureNumber:1,drawPartNames:false,disableCursor:true})
       await instance.load(new DOMParser().parseFromString(xml,'application/xml'))
       if (cancelled) {instance.clear();return}
       renderer.current=instance
@@ -214,14 +223,17 @@ export function StaffScore({ xml, score, position, zoom, notes, feedback, seek }
   },[ready,staff,zoom])
   const points=layouts[measureIndex]?.filter(i=>i.pitch===undefined)??[]
   const point=points[Math.max(0,floorIndex(points,p=>p.offset,offset))]
-  const lastPoint=useRef<ScorePoint>()
-  useEffect(()=>{
-    if (!point || point===lastPoint.current) return
-    lastPoint.current=point
+  const lastNavigation=useRef<number>()
+  useLayoutEffect(()=>{
     const host=scroller.current
-    if (host && (point.y-host.scrollTop>host.clientHeight*.66||point.y-host.scrollTop<35))
-      host.scrollTo({top:Math.max(0,point.y-host.clientHeight*.22),behavior:'smooth'})
-  },[point])
+    if (!point || !host) return
+    const jumped=lastNavigation.current!==navigation
+    lastNavigation.current=navigation
+    const top=Math.max(0,point.y-host.clientHeight*.22)
+    const relative=point.y-host.scrollTop
+    if (jumped || relative>host.clientHeight*.66 || relative<35)
+      host.scrollTo({top,behavior:jumped?'instant':'smooth'})
+  },[point,navigation])
   useEffect(()=>{
     previous.current.forEach(el=>{delete el.dataset.scoreMark})
     const marked:HTMLElement[]=[]
