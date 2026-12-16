@@ -226,7 +226,7 @@ test('CHORD-E10','manual pause / resume-required and held-key release gates pres
   for(const n of [...h.chord.physicalHeldNotes])await note(h,n,false);assert.equal(h.chord.snapshot.status,'RUNNING')
 }))
 test('CHORD-E11','real MIDI parser/router/provider, connection generations, disconnect/resume and session remain protected',async()=>flow(async h=>{
-  await start(h);await act(async()=>h.plugin.disconnect());assert.equal(h.chord.snapshot.status,'SUSPENDED');await h.switchTo('en');contains(h.getText(),'MIDI disconnected');await roundTrip(h)
+  await start(h);await act(async()=>h.plugin.disconnect());assert.equal(h.chord.snapshot.status,'SUSPENDED');await h.switchTo('en');contains(h.getText(),'MIDI disconnected');contains(h.getText(),'Connect MIDI device');await roundTrip(h)
   await act(async()=>h.midi.midiInput.connect('usb-identity',3));assert.equal(h.chord.snapshot.status,'SUSPENDED');await roundTrip(h)
   await click(h.renderer.root.findByProps({className:'outline-action',disabled:false}));assert.equal(h.chord.snapshot.status,'RUNNING')
 }))
@@ -340,8 +340,13 @@ test('CHORD-E25','early End/save original handler persists exactly once and no-p
     await start(h);if(progressed){await arpeggio(h);await block(h);await advance(h,800)}
     await click(h.renderer.root.findAllByProps({className:'outline-action'}).at(-1))
     await click(h.renderer.root.findByProps({className:'early-end-dialog__actions'}).findAllByType('button')[1])
-    assert.equal(h.persistence.snapshot.records.length,1);assert.equal(h.chord.snapshot.status,'SUSPENDED')
-    await click(h.renderer.root.findByProps({className:'early-end-dialog__actions'}).findAllByType('button')[0]);await act(async()=>h.persistence.flush())
+    if(progressed){
+      assert.equal(h.persistence.snapshot.records.length,1);assert.equal(h.chord.snapshot.status,'SUSPENDED')
+      await click(h.renderer.root.findByProps({className:'early-end-dialog__actions'}).findAllByType('button')[0])
+    } else {
+      assert.equal(h.renderer.root.findAllByProps({role:'dialog'}).length,0)
+    }
+    await act(async()=>h.persistence.flush())
     assert.equal(h.state().screen,'chord-mode-select');assert.equal(h.host.current,null);assert.equal(h.persistence.snapshot.records.length,progressed?2:1)
     await roundTrip(h)
   })

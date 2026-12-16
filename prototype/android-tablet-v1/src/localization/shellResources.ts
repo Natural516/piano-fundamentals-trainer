@@ -10,7 +10,7 @@ export const shellResources = {
       device: '设备', deviceDescription: 'MIDI 输入设备', appearance: '外观', appearanceDescription: '适合谱架距离阅读',
       about: '关于', edition: '个人版', theme: '显示主题', currentTheme: '当前：{{name}}',
       light: '浅色', lightDescription: '明亮清晰', dark: '深色', darkDescription: '低光舒适',
-      noExternalThemes: '尚未安装外部主题', importTheme: '导入主题包', themeInfo: '主题信息',
+      themeInfo: '主题信息',
       externalSummary: '{{subtitle}} · {{version}} · 已验证',
       currentVersion: '当前版本', versionCode: 'versionCode {{code}}', personalEdition: 'Android Tablet Personal Edition',
       checkUpdates: '检查更新', updateDescription: '查看版本与更新状态', updateAvailable: '发现新版本',
@@ -44,7 +44,7 @@ export const shellResources = {
       help: 'USB MIDI：用数据线连接后刷新设备。Bluetooth MIDI：打开设备和系统蓝牙，允许附近设备权限后扫描。',
       bluetoothPermission: 'Bluetooth MIDI 需要附近设备权限；不影响 USB MIDI。',
       bluetoothOffAvailableUsb: '系统蓝牙已关闭；仍可使用 USB MIDI。', bluetoothUnsupported: '此设备不支持 Bluetooth MIDI；请尝试 USB MIDI。',
-      scan: '扫描 MIDI 设备', allowDevices: '允许附近设备'
+      connectMidi: '连接 MIDI 设备', scan: '扫描蓝牙设备', allowDevices: '允许附近设备'
     }
   },
   en: {
@@ -57,7 +57,7 @@ export const shellResources = {
       device: 'Device', deviceDescription: 'MIDI input device', appearance: 'Appearance', appearanceDescription: 'Readable from your music stand',
       about: 'About', edition: 'Personal edition', theme: 'Theme', currentTheme: 'Current: {{name}}',
       light: 'Light', lightDescription: 'Bright and clear', dark: 'Dark', darkDescription: 'Comfortable in low light',
-      noExternalThemes: 'No external themes installed', importTheme: 'Import theme package', themeInfo: 'Theme information',
+      themeInfo: 'Theme information',
       externalSummary: '{{subtitle}} · {{version}} · Verified',
       currentVersion: 'Current version', versionCode: 'versionCode {{code}}', personalEdition: 'Android Tablet Personal Edition',
       checkUpdates: 'Check for updates', updateDescription: 'View version and update status', updateAvailable: 'Update available',
@@ -91,7 +91,7 @@ export const shellResources = {
       help: 'USB MIDI: connect a data cable, then refresh devices. Bluetooth MIDI: turn on your instrument and system Bluetooth, allow nearby devices, then scan.',
       bluetoothPermission: 'Bluetooth MIDI needs nearby-device permission. USB MIDI is unaffected.',
       bluetoothOffAvailableUsb: 'System Bluetooth is off. USB MIDI is still available.', bluetoothUnsupported: 'This device does not support Bluetooth MIDI. Try USB MIDI.',
-      scan: 'Scan MIDI devices', allowDevices: 'Allow nearby devices'
+      connectMidi: 'Connect MIDI device', scan: 'Scan for Bluetooth devices', allowDevices: 'Allow nearby devices'
     }
   }
 } as const

@@ -26,7 +26,7 @@ export default defineConfig(({ command, mode }) => {
     base: './',
     define: {
       __QA_BUILD__: JSON.stringify(isQaBuild),
-      __SCORE_PRACTICE__: JSON.stringify(isQaBuild || command === 'serve' && mode === 'development'),
+      __SCORE_PRACTICE__: JSON.stringify(isQaBuild || mode === 'android-release' || command === 'serve' && mode === 'development'),
       __ANDROID_VERSION_CODE__: JSON.stringify(androidVersionCode),
       __ANDROID_VERSION_NAME__: JSON.stringify(androidVersionName),
       __UPDATE_MANIFEST_URL__: JSON.stringify(updateManifestUrl)

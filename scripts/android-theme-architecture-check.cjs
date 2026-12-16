@@ -70,14 +70,16 @@ const tests = [
     assert.doesNotMatch(home, /foreground|overlap|bridge|mask|clipPath|clip-path/)
     assert.match(externalTheme, /"hero": "assets\/home\/hero\.png"/)
   }],
-  ['THM07', 'Settings consumes its visual capability and delegates external packages to the runtime manager', () => {
+  ['THM07', 'Settings lists installed themes without exposing package import', () => {
     assert.match(settings, /theme\.capabilities\.settingsVisual/)
     assert.match(settings, /settingsVisual\.kind === 'hero-cards'/)
     assert.match(settings, /const visibleThemeOptions = SETTINGS_THEME_OPTIONS/)
     assert.match(settings, /themeManager\.selectThemeId\(String\(option\.id\)\)/)
     assert.match(settings, /themeRuntime\.installed/)
-    assert.match(settings, /t\('importTheme'\)/)
-    assert.match(shellResources, /导入主题包/)
+    assert.match(settings, /themeManager\.activateExternal\(record\)/)
+    assert.match(settings, /onInfo=\{\(\) => setInfoRecord\(record\)\}/)
+    assert.doesNotMatch(settings, /settings-import-theme|showImporter|ThemePackageDialog|inspectPackage|importTheme|settings-theme-empty/)
+    assert.doesNotMatch(shellResources, /importTheme:|noExternalThemes:|导入主题包|Import theme package/)
     assert.doesNotMatch(settings, /theme\.id === 'bocchi-dev'|assets\/themes\/bocchi|FileReader|JSZip|showOpenFilePicker/)
   }],
   ['THM08', 'development activation is explicit and release defaults to Light', () => {

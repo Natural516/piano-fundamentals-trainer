@@ -1,0 +1,11 @@
+Salamander Grand Piano V3
+Recorded by Alexander Holm. Yamaha C5 piano.
+Source: https://archive.org/details/SalamanderGrandPianoV3
+License: Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+
+This edition for Piano Fundamentals Trainer contains 90 stereo attack recordings
+from the original 48 kHz/24-bit release (30 roots, velocity layers 5, 10 and 14).
+Converted to Ogg Opus. The player interpolates gain and transposes at most one
+semitone within the 88-key range. It handles pedal and release envelopes itself.
+The separate SFZ resonance, hammer and pedal noise samples are omitted.

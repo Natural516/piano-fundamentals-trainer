@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0 — 2026-12-16 — versionCode 18
+
+### 乐曲练习与阅谱 / Score Practice and sheet music
+
+- 从首页或练习中心进入「我的乐谱」。可按曲名或作曲者搜索，收藏作品并整理曲集。同名文件可作为不同编排分别保留。
+- 导入 MIDI、MusicXML 或 MXL，点击播放即可用内置钢琴离线听曲。连接 MIDI 键盘可选择等待式跟弹或实时跟弹。支持变速、分手练习、片段循环和节拍器。
+- PDF 支持智能裁边、批注与阅读位置记忆。乐谱库和阅谱页可随平板旋转，横屏默认双页，竖屏默认单页。PDF 仅供阅读。
+- 设置页移除了主题包导入入口，已安装的兼容主题仍可使用。
+
+- Open the score library from Home or Practice. Search by title or composer, mark favorites and organize collections. Keep different arrangements of a piece as separate files.
+- Listen offline to MIDI, MusicXML and MXL files with the built-in piano. Connect a MIDI keyboard to practice at your pace or in real time. Adjust tempo, practice one hand, loop a passage or use the metronome.
+- Read and annotate PDFs with automatic margin cropping and saved reading position. The library and reader rotate with the tablet. The reader defaults to two pages in landscape and one in portrait. PDFs are for reading only.
+- Settings no longer offers theme package import. Compatible themes already installed remain available.
+
 ## 1.7.2 — 2026-10-12 — versionCode 17
 
 ### Fixed / 修复

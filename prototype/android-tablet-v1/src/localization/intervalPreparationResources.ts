@@ -2,7 +2,7 @@
 export const intervalPreparationResources = {
   'zh-CN': {
     title: '音程练习', preparation: '练习准备', heading: '设置本轮音程练习',
-    description: '覆盖 26 种向上音程，范围 F1 – G6；开始后将进入无底部导航的专注练习页。',
+    description: '从给定的低音向上构造音程，涵盖 26 种音程，音域 F1 – G6。',
     answerHint: '答案提示', answerHintDescription: '关闭时仍显示固定大谱表和根音，只隐藏目标音',
     bassAccidentals: '低音包含升降号', bassAccidentalsDescription: '关闭时低音只用自然音；目标音仍按正确拼写使用升降号',
     questionCount: '练习题数', questionCountLabel: '音程练习题数',
@@ -12,7 +12,7 @@ export const intervalPreparationResources = {
   },
   en: {
     title: 'Interval Practice', preparation: 'Practice preparation', heading: 'Set up this interval session',
-    description: 'Practice 26 ascending interval types within F1 – G6. Start to enter focused practice without bottom navigation.',
+    description: 'Build 26 ascending intervals from a given bass note within F1 – G6.',
     answerHint: 'Answer hint', answerHintDescription: 'Off: the grand staff shows only the bass note. On: it shows the bass note and target note.',
     bassAccidentals: 'Include accidentals in bass notes', bassAccidentalsDescription: 'Off: bass notes are natural notes only. Target notes still use the correct accidental spelling.',
     questionCount: 'Questions', questionCountLabel: 'Interval practice question count',

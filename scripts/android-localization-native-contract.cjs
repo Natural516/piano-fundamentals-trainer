@@ -75,8 +75,9 @@ const literalPolicies = {
   'BluetoothMidiStatePolicy.kt': 'Frozen MIDI state/reason identifiers',
   'MidiInputConnectionPolicy.kt': 'Frozen input/state/generation identifiers',
   'MidiCandidateIdentityPolicy.kt': 'Frozen candidate/device/transport identity normalization (not display-name localization)',
+  'ScorePdfPages.kt': 'Private PDF page rendering, crop geometry, cache and error IDs mapped to translated Web copy',
   'ScoreLibraryPlugin.kt': 'Score file/storage protocol and diagnostic codes localized in Web, with system-owned document picker',
-  'ScoreSoundbankPlugin.kt': 'Score audio resource protocol, archive/network validation and diagnostic codes localized in Web',
+  'ScoreAudioFocusPlugin.kt': 'Native Android audio focus and focus loss events only, no user-visible text',
   'MainActivity.java': 'Plugin registration and immersive lifecycle; no native presentation literals'
 }
 function literalInventory() {

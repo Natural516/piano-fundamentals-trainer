@@ -46,7 +46,12 @@ try {
   const bundle = readTree(publicAssets)
   const productionManifestUrl = 'https://github.com/Natural516/piano-fundamentals-trainer/releases/latest/download/latest.json'
 
+  require('./android-score-practice-contract.cjs').assertPianoAssets(publicAssets)
+  for (const token of ['ScoreLibrary', 'ScoreAudioFocus', 'score-practice', './piano/', '我的乐谱', 'paper-reader', 'book-room', 'setLibraryBrowsing']) {
+    assert.ok(bundle.includes(token), 'Missing Score Practice in release assets: ' + token)
+  }
   const forbiddenDevelopmentTokens = [
+    'pft-score-qa-bank-catalog', 'ScoreSoundbank', 'score-soundbank', '.psoundbank', 'pickBank', '导入音源', 'Import soundbank', 'bankMissing',
     'A3.1 · DEBUG',
     'A3.1 · DEV',
     'Human UI Review',
@@ -69,7 +74,9 @@ try {
   assert.equal(bundle.includes('AndroidBluetoothMidi'), true, 'Release APK is missing the real native MIDI bridge')
   assert.equal(bundle.includes('Bluetooth MIDI'), true, 'Release APK is missing Bluetooth MIDI presentation')
   assert.equal(bundle.includes('USB MIDI'), true, 'Release APK is missing USB MIDI presentation')
-  assert.equal(bundle.includes('扫描 MIDI 设备'), true, 'Release APK is missing normal MIDI connection UI')
+  for (const token of ['连接 MIDI 设备', '扫描蓝牙设备', 'Connect MIDI device', 'Scan for Bluetooth devices']) {
+    assert.equal(bundle.includes(token), true, `Release APK is missing normal MIDI connection UI: ${token}`)
+  }
 
   for (const token of ['更新服务尚未配置', '安装始终由 Android 系统确认', '检查更新']) {
     assert.equal(bundle.includes(token), true, `Release APK is missing real updater UI: ${token}`)
@@ -81,9 +88,9 @@ try {
   }
 
   process.stdout.write('PASS Release build excludes development-only controls and diagnostics\n')
-  process.stdout.write('PASS Release build retains real Bluetooth MIDI connection UI\n')
+  process.stdout.write('PASS Release build retains real Bluetooth MIDI connection UI and score library with 90 bundled samples and no soundbank manager\n')
   process.stdout.write(`PASS Release build binds production updater Manifest endpoint: ${productionManifestUrl}\n`)
-  process.stdout.write('\n2/2 Android release-mode checks PASS\n')
+  process.stdout.write('\n3/3 Android release-mode checks PASS\n')
 } finally {
   fs.rmSync(tempRoot, { recursive: true, force: true })
 }

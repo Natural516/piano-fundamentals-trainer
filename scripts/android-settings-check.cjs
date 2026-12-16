@@ -85,8 +85,8 @@ const tests = [
     assert.equal((registry.match(/settingsVisual: standardSettingsVisual/g) ?? []).length, 2)
   }],
   ['SET12', 'Android release identity remains frozen', () => {
-    assert.match(version, /^versionCode=17$/m)
-    assert.match(version, /^versionName=1\.7\.2$/m)
+    assert.match(version, /^versionCode=18$/m)
+    assert.match(version, /^versionName=1\.8\.0$/m)
   }],
   ['SET13', 'Language is an app-level appearance preference with a real bilingual Settings surface', () => {
     assert.match(settings, /useTranslation\('settings'\)/)

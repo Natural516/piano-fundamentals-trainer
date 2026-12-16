@@ -35,8 +35,8 @@ const { AndroidPersistenceStore, SightReadingReportRepository, SightReadingSetti
 // Compile the actual production component declarations in memory, not a rewritten mock UI.
 // This is a React/DOM contract; it does not claim browser pixels or physical device evidence.
 const main = read(mainPath)
-function declarations(source) {
-  source = normalizeB46Main(source)
+function declarations(source, live = false) {
+  if (!live) source = normalizeB46Main(source)
   const ast = ts.createSourceFile(mainPath, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const result = new Map()
   for (const node of ast.statements) {
@@ -47,7 +47,9 @@ function declarations(source) {
 }
 const current = declarations(main), old = declarations(baseline(mainPath))
 const frozenCurrent = declarations(normalizeEarlyExitMain(main))
-const componentNames = ['ChordModeSelectScreen', 'ChordGroupBadge', 'ChordSettingsDrawer', 'ChordPracticeScreen', 'ChordReportDetailScreen', 'ChordPersistenceErrorNotice', 'useChordPracticeRuntime', 'toChordWrittenPitches', 'MidiUiContext', 'UpdaterUiContext', 'AppNavigationContext', 'useMidiUi', 'useUpdaterUi', 'useAppNavigation', 'productNavigation', 'SETTINGS_THEME_OPTIONS', 'Icon', 'navigate', 'presentMidiStatus', 'MidiStatusButton', 'ProductHeader', 'BottomNavigation', 'ProductFrame', 'SettingRow', 'SettingSelect', 'SettingsThemeOption', 'useThemeRuntime', 'ExternalThemeCard', 'SettingsScreen', 'MidiScreen', 'OrientationNotice', 'HomeScreen', 'PracticeHubScreen', 'THEORY_TOOLS', 'ToolsHubScreen', 'ScaleNoteToken', 'parseChordAccidentalGroup', 'ChordAccidentalGlyph', 'ChordAccidentalGroup', 'ChordSymbol', 'ChordTheoreticalNoteToken', 'ToolDetailShell', 'ChordQueryToolScreen', 'ScaleKeySignatureToolScreen', 'IntervalPitchToken', 'IntervalPitchSelector', 'IntervalQueryToolScreen', 'SightSettingsRows', 'SightSettingsDrawer', 'SightReadyScreen', 'PracticeFocusHeader', 'useRemainingTime', 'PracticeMetric', 'getPracticeScreen', 'SightFocusScreen', 'SightResultScreen', 'PersistenceErrorNotice', 'IntervalPracticeSetupScreen', 'NotationPaper', 'useIntervalPracticeRuntime', 'useIntervalPersistence', 'IntervalPracticeActiveScreen', 'IntervalReportFacts', 'IntervalResultScreen', 'IntervalReportDetailScreen', 'HistoryRecord', 'HistoryScreen', 'HistoryTrendChart', 'IntervalPersistenceErrorNotice']
+// Historical comparisons need reverse deltas. Render the actual current UI, not that historical projection.
+const live = declarations(main, true)
+const componentNames = ['midiIcon', 'useHadMidiInput', 'MidiConnectAction', 'ToolMotif', 'ChordModeSelectScreen', 'ChordGroupBadge', 'ChordSettingsDrawer', 'ChordPracticeScreen', 'ChordReportDetailScreen', 'ChordPersistenceErrorNotice', 'useChordPracticeRuntime', 'toChordWrittenPitches', 'MidiUiContext', 'UpdaterUiContext', 'AppNavigationContext', 'useMidiUi', 'useUpdaterUi', 'useAppNavigation', 'productNavigation', 'SETTINGS_THEME_OPTIONS', 'Icon', 'navigate', 'presentMidiStatus', 'MidiStatusButton', 'ProductHeader', 'BottomNavigation', 'ProductFrame', 'SettingRow', 'SettingSelect', 'SettingsThemeOption', 'useThemeRuntime', 'ExternalThemeCard', 'SettingsScreen', 'MidiScreen', 'OrientationNotice', 'HomeScreen', 'PracticeHubScreen', 'THEORY_TOOLS', 'ToolsHubScreen', 'ScaleNoteToken', 'parseChordAccidentalGroup', 'ChordAccidentalGlyph', 'ChordAccidentalGroup', 'ChordSymbol', 'ChordTheoreticalNoteToken', 'ToolDetailShell', 'ChordQueryToolScreen', 'ScaleKeySignatureToolScreen', 'IntervalPitchToken', 'IntervalPitchSelector', 'IntervalQueryToolScreen', 'SightSettingsRows', 'SightSettingsDrawer', 'SightReadyScreen', 'PracticeFocusHeader', 'useRemainingTime', 'PracticeMetric', 'getPracticeScreen', 'SightFocusScreen', 'SightResultScreen', 'PersistenceErrorNotice', 'IntervalPracticeSetupScreen', 'NotationPaper', 'useIntervalPracticeRuntime', 'useIntervalPersistence', 'IntervalPracticeActiveScreen', 'IntervalReportFacts', 'IntervalResultScreen', 'IntervalReportDetailScreen', 'HistoryRecord', 'HistoryScreen', 'HistoryTrendChart', 'IntervalPersistenceErrorNotice']
 const componentSource = `
 import { SightSessionNoteAnalysis, presentSightHistoryAverage } from './SightReadingAnalysis'
 import { CHORD_SEQUENTIAL_MAJOR_KEY_IDS, formatWrittenPitchClass } from './musicTheory/chords'
@@ -89,7 +91,7 @@ const __ANDROID_VERSION_CODE__ = 15
 function ThemePackageDialog() { throw new Error('OUT_OF_SCOPE_DIALOG') }
 function ThemeInfoDialog() { throw new Error('OUT_OF_SCOPE_DIALOG') }
 function openSourceRepository() { throw new Error('NOT_A_LOCALE_ACTION') }
-${componentNames.map(name => { assert.ok(current.has(name), name); return current.get(name) }).join('\n')}
+${componentNames.map(name => { assert.ok(live.has(name), name); return live.get(name) }).join('\n')}
 export { ${componentNames.join(', ')} }
 `
 const compiled = new Module(path.join(root, mainPath), module)
@@ -197,12 +199,12 @@ async function mounted(page, run, options = {}) {
   if (['home', 'practice', 'tools'].includes(page)) runtime.refreshHistory = async () => { refreshCalls.push('sight') }
   const chordHistory = { status: options.historyStatus ?? 'ready', records: options.chordRecords ?? [] }
   const chordPersistence = { refresh: async () => { refreshCalls.push('chord') } }
-  const hubProps = { chordHistory, chordPersistence, intervalSettingsReady: options.ready ?? true, settings: runtime.settings }
+  const hubProps = { scorePracticeEnabled: options.scorePracticeEnabled ?? false, chordHistory, chordPersistence, intervalSettingsReady: options.ready ?? true, settings: runtime.settings }
   const pointerCalls = []
   if (options.beforeRender) await options.beforeRender({ backend, runtime })
   const theme = options.theme ?? { id: 'light', displayName: '浅色', source: 'builtin', capabilities: { settingsVisual: { kind: 'standard' }, homeVisual: { kind: 'standard' }, practiceVisual: { kind: 'standard' }, toolsVisual: { kind: 'standard' }, toolDetailVisual: { kind: 'standard' } } }
   const themeSnapshot = { installed: options.installed ?? [], theme }
-  const themeManager = { snapshot: themeSnapshot, subscribe: () => () => {}, selectThemeId: id => pointerCalls.push(id), activateExternal: record => pointerCalls.push(record.themeId) }
+  const themeManager = { snapshot: themeSnapshot, subscribe: () => () => {}, selectThemeId: id => pointerCalls.push(id), activateExternal: async record => { pointerCalls.push(record.themeId) } }
   let mounts = 0, unmounts = 0, renderer
   const updaterValue = { controller: {}, snapshot: { installed: { versionName: '1.7.0', versionCode: 15 }, status: 'upToDate' } }
   const navValue = { openAuxiliary: destination => { global.window.location.hash = '#' + destination }, returnFromAuxiliary: fallback => { global.window.location.hash = '#' + fallback } }
@@ -282,8 +284,11 @@ test('ST3', 'external theme names/subtitles remain exact author text, including 
     await h.switchTo(locale)
     contains(h.getText(), authorRecord.name); contains(h.getText(), authorRecord.subtitle)
     contains(h.getText(), locale === 'en' ? 'Theme information' : '主题信息')
+    assert.doesNotMatch(h.getText(), /导入主题包|Import theme package|尚未安装外部主题|No external themes installed/)
   }
   assert.equal(getSettingsThemeDisplayName({ id: 'light', source: 'external', displayName: authorRecord.name }, translator('en', 'settings')), authorRecord.name)
+  await act(async () => { h.renderer.root.findByProps({ className: 'settings-external-theme__main' }).props.onClick() })
+  assert.deepEqual(h.pointerCalls, [authorRecord.themeId])
 }, { installed: [authorRecord], theme: { id: authorRecord.themeId, source: 'external', displayName: authorRecord.name, version: '1.1.0', capabilities: { settingsVisual: { kind: 'standard' } } } }))
 test('ST4', 'actual LanguageSetting clicks update mounted Settings without reload/remount', async () => mounted('settings', async h => {
   const select = () => h.renderer.root.findByProps({ id: 'app-language-preference' })
@@ -428,11 +433,30 @@ test('M12', 'actual full-row candidates and multi-port selector preserve identit
   assert.equal(h.runtime.bluetoothSnapshot.activeInput.deviceId, 'multi')
   await act(async () => { h.plugin.update({ discoveredDevices: [candidate, device('other', 'Same Piano', 'bluetooth')] }) })
   await h.switchTo('en'); contains(h.getText(), '2 candidates')
+  assert.deepEqual(h.renderer.root.findAllByProps({ className: 'midi-candidate' })
+    .map(row => row.findByType(ui.Icon).props.name), ['usb', 'bluetooth'])
+  assert.equal(h.renderer.root.findByProps({className: 'device-orbit'}).findByType(ui.Icon).props.name, 'usb')
+  assert.equal(ui.midiIcon(undefined), 'keyboard')
   const details = h.renderer.root.findByProps({ className: 'device-details' })
   assert.equal(details.children.length, 3)
   assert.doesNotMatch(h.getText(), /应用发声|App audio/)
 }))
 
+test('UI-ENTRY', 'tablet destinations have consistent musical icons and three decorative query motifs', async () => {
+  for (const page of ['home', 'practice']) await mounted(page, async h => {
+    const targets = h.renderer.root.findAll(n => n.type === 'button' && (page === 'home'
+      ? n.props.className === 'primary-action' : n.props.className?.startsWith('module-card')))
+    const names = () => targets.map(n => n.findAllByType(ui.Icon)[0].props.name)
+    assert.deepEqual(names(), ['sight', 'chord', 'interval', 'music'])
+    await h.switchTo('en')
+    assert.deepEqual(names(), ['sight', 'chord', 'interval', 'music'])
+  }, { scorePracticeEnabled: true })
+  await mounted('tools', async h => {
+    const motifs = h.renderer.root.findAllByType(ui.ToolMotif)
+    assert.deepEqual(motifs.map(m => m.props.kind), ['chord', 'interval', 'scale'])
+    assert.ok(motifs.every(m => m.findByType('svg').props['aria-hidden'] === 'true'))
+  })
+})
 test('B41R1', 'all out-of-scope main declarations and Bocchi headline/dialogs stay byte frozen', () => {
   const permitted = new Set(['ChordModeSelectScreen', 'ChordGroupBadge', 'ChordSettingsDrawer', 'ChordPracticeScreen', 'ChordReportDetailScreen', 'ChordPersistenceErrorNotice', 'MidiStatusButton', 'ProductHeader', 'BottomNavigation', 'ProductFrame', 'ExternalThemeCard', 'SettingsScreen', 'MidiScreen', 'OrientationNotice', 'HomeScreen', 'PracticeHubScreen', 'ToolsHubScreen', 'ChordQueryToolScreen', 'ScaleKeySignatureToolScreen', 'IntervalQueryToolScreen', 'IntervalPitchSelector', 'SightSettingsRows', 'SightSettingsDrawer', 'SightReadyScreen', 'PracticeFocusHeader', 'SightFocusScreen', 'SightResultScreen', 'PersistenceErrorNotice', 'IntervalPracticeSetupScreen', 'IntervalPracticeActiveScreen', 'IntervalReportFacts', 'IntervalResultScreen', 'IntervalReportDetailScreen', 'HistoryRecord', 'HistoryScreen', 'HistoryTrendChart', 'IntervalPersistenceErrorNotice'])
   assert.deepEqual([...frozenCurrent.keys()], [...old.keys()])
@@ -504,7 +528,7 @@ test('B41R6', 'all migrated component event handlers, disabled rules, keys and s
   }
   for (const name of ['MidiStatusButton', 'ProductHeader', 'BottomNavigation', 'ProductFrame', 'ExternalThemeCard', 'SettingsScreen', 'MidiScreen']) assert.deepEqual(attributes(current.get(name)), attributes(old.get(name)), name)
 })
-test('B41R7', 'native-gated Settings import CTA is bilingual without opening a theme dialog or calling native', async () => mounted('settings', async h => {
+test('B41R7', 'native Settings shows built-ins without import, empty prompts, dialogs or native calls in either language', async () => mounted('settings', async h => {
   const { Capacitor } = require('@capacitor/core')
   const previousNative = Capacitor.isNativePlatform
   const calls = [...h.plugin.calls]
@@ -512,9 +536,14 @@ test('B41R7', 'native-gated Settings import CTA is bilingual without opening a t
     // Change only the rendering gate after the existing provider effect has mounted.
     // Its [service] lifecycle dependency must not rerun on either locale update.
     Capacitor.isNativePlatform = () => true
-    for (const [locale, label] of [['en', 'Import theme package'], ['zh-CN', '导入主题包']]) {
+    for (const locale of ['en', 'zh-CN']) {
       await h.switchTo(locale)
-      contains(text(h.renderer.root.findByProps({ className: 'settings-import-theme' })), label)
+      const section = h.renderer.root.findByProps({ className: 'settings-theme-content' })
+      assert.equal(section.findAllByType('button').length, 2)
+      assert.equal(section.findAllByProps({ className: 'settings-import-theme' }).length, 0)
+      assert.equal(section.findAllByProps({ className: 'settings-theme-empty' }).length, 0)
+      assert.doesNotMatch(h.getText(), /导入主题包|Import theme package|尚未安装外部主题|No external themes installed/)
+      for (const label of locale === 'en' ? ['Light', 'Dark'] : ['浅色', '深色']) contains(text(section), label)
       contains(h.getText(), 'versionCode 15'); contains(h.getText(), 'V1.7.0')
       assert.equal(h.renderer.root.findAllByProps({ role: 'dialog' }).length, 0)
       assert.deepEqual(h.plugin.calls, calls)

@@ -61,6 +61,55 @@ const longXml = build(Array.from({length:144}, (_,index) => {
     written(scale[root+2],3,18,{before:'<chord/>',after:'<voice>2</voice><type>half</type><dot/><staff>2</staff>'}))
 }).join('')).replace('Counterpoint exercise','Long-form study')
 const tests = {
+  'built-in piano covers 88 keys and 127 velocities with continuous attack levels': () => {
+    const { pianoSample } = load('soundbank')
+    const { pianoLevels } = load('pianoLevels')
+    const dir = path.resolve(__dirname,'../prototype/android-tablet-v1/public')
+    require('./android-score-practice-contract.cjs').assertPianoAssets(dir)
+    const paths = new Set()
+    for (let pitch=21; pitch<=108; pitch++) {
+      let previous=0
+      for (let v=1; v<=127; v++) {
+        const {root,path:sample,gain} = pianoSample(pitch,v)
+        assert.ok(Math.abs(pitch-root)<=1)
+        const layer = v<=60 ? 5 : v<=92 ? 10 : 14
+        assert.equal(sample,'./piano/'+root+'-'+layer+'.ogg')
+        paths.add(sample)
+        const [soft,loud] = pianoLevels[(root-21)/3]
+        const level = gain * (layer===5 ? soft : layer===14 ? loud : 1)
+        assert.ok(Number.isFinite(level) && level>previous, 'increasing velocity must increase effective level')
+        if (v===61 || v===93) assert.ok(level<previous*1.08,'abrupt layer transition')
+        previous=level
+      }
+    }
+    assert.equal(paths.size,90)
+    for (const sample of paths) assert.ok(fs.statSync(path.join(dir,sample)).isFile())
+  },
+  'automatic playback needs only local samples and retries failed decodes without installer state': async () => {
+    const { PianoAudio } = load('soundbank')
+    const original = globalThis.fetch, requests=[]
+    const piano = new PianoAudio()
+    let attempts=0
+    piano.context = {decodeAudioData:async buffer=>{
+      assert.ok(Buffer.from(buffer).subarray(0,100).includes('OpusHead'))
+      if (++attempts===1) throw new Error('test decoder failure')
+      return {length:48000,numberOfChannels:2}
+    }}
+    try {
+      globalThis.fetch = async (name,options)=>{
+        assert.deepEqual(options,{mode:'same-origin',redirect:'error'})
+        assert.equal(name,'./piano/60-10.ogg')
+        requests.push(name)
+        return new Response(fs.readFileSync(path.resolve(__dirname,'../prototype/android-tablet-v1/public',name)))
+      }
+      const notes=[{pitch:60,velocity:72},{pitch:61,velocity:91}]
+      await assert.rejects(piano.prepare(notes),/test decoder failure/)
+      await Promise.all([piano.prepare(notes),piano.prepare(notes)])
+      await piano.prepare(notes)
+      assert.equal(requests.length,2)
+      assert.equal(attempts,2)
+    } finally { globalThis.fetch=original }
+  },
   'authored long score preserves every bar and indexes short view windows': () => {
     const started = performance.now()
     const score = parseMusicXml(longXml)

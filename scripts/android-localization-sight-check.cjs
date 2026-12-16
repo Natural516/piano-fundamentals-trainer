@@ -80,6 +80,7 @@ async function flow(run, options = {}) {
     }, [screen, snapshot.phase, snapshot.result, snapshot.status])
     const enabled = shouldKeepPracticeAwake({ appForeground: true, screen, sightStatus: snapshot.status, sightPaused: snapshot.isPaused, chordStatus: 'IDLE', intervalStatus: 'IDLE' })
     React.useEffect(() => { void awake.setEnabled(enabled) }, [enabled])
+    if (screen === 'midi') return React.createElement(ui.MidiScreen)
     if (screen === 'sight-ready') return React.createElement(ui.SightReadyScreen, { settings: ctx.runtime.settings, onStart: ctx.actions.startPractice, onSettingsChange: changes => ctx.runtime.updateSettings(changes) })
     if (screen === 'sight-result') return React.createElement(ui.SightResultScreen, { report: snapshot.report })
     if (screen === 'history') return React.createElement(ui.HistoryScreen, { runtime: ctx.runtime, ...ctx.historyProps, filter: 'sight', onFilterChange: () => {}, onOpenChordReport: () => { throw Error('OUT_OF_SCOPE') }, onOpenIntervalReport: () => { throw Error('OUT_OF_SCOPE') }, theme: ctx.theme })
@@ -146,6 +147,23 @@ async function roundTrip(h) {
     assert.equal(h.state().ownerMounts, 1); assert.equal(h.state().ownerUnmounts, 0); assert.deepEqual(h.lifecycle(), { mounts: 1, unmounts: 0 })
   }
 }
+test('SIGHT-READY', 'unavailable input redirects to MIDI without starting a timed session or writing History', async () => flow(async h => {
+  const badge = () => h.renderer.root.findAllByProps({ className: 'ready-badge' })
+  assert.equal(badge().length, 1)
+  await act(async () => h.runtime.midiInput.disconnect())
+  assert.equal(badge().length, 0)
+  const start = () => h.renderer.root.findByProps({ className: 'primary-action is-wide' })
+  assert.equal(start().children.filter(child => typeof child === 'string').join(''), '连接 MIDI 设备')
+  await h.switchTo('en')
+  assert.equal(start().children.filter(child => typeof child === 'string').join(''), 'Connect MIDI device')
+  const calls = [...h.plugin.calls], bytes = businessBytes(h.backend)
+  await click(start())
+  assert.equal(global.window.location.hash, '#midi')
+  assert.equal(h.renderer.root.findAllByType(ui.MidiScreen).length, 1)
+  assert.equal(h.host.current, null)
+  assert.deepEqual([...h.plugin.calls], calls)
+  assert.deepEqual(businessBytes(h.backend), bytes)
+}))
 test('SIGHT-E1', 'mounted Preparation and settings drawer are bilingual without fallback or invented settings', async () => flow(async h => {
   contains(h.getText(), '识谱练习'); await h.switchTo('en'); contains(h.getText(), 'Sight Reading'); contains(h.getText(), 'Grand staff'); contains(h.getText(), 'C Major')
   await click(h.renderer.root.findByProps({ 'aria-label': 'Sight Reading settings' }))
@@ -202,7 +220,7 @@ test('SIGHT-E11', 'paused remainder and explicit Resume preserve the original de
 }))
 test('SIGHT-E12', 'MIDI disconnect/recovery remains paused, input/generation/listeners/session unchanged by locale', async () => flow(async h => {
   await start(h); await act(async () => h.plugin.disconnect()); assert.equal(h.runtime.snapshot.isPaused, true); assert.equal(h.runtime.midiResumeRequired, true)
-  await roundTrip(h); await h.switchTo('en'); contains(h.getText(), 'MIDI disconnected'); assert.equal(h.renderer.root.findByProps({ className: 'outline-action' }).props.disabled, true)
+  await roundTrip(h); await h.switchTo('en'); contains(h.getText(), 'MIDI disconnected'); contains(h.getText(), 'Connect MIDI device'); assert.equal(h.renderer.root.findByProps({ className: 'outline-action' }).props.disabled, true)
   await act(async () => h.runtime.midiInput.connect('usb-identity', 3)); assert.equal(h.runtime.snapshot.isPaused, true); contains(h.getText(), 'Select Resume'); await roundTrip(h)
 }))
 async function complete(h) {

@@ -1,15 +1,22 @@
-# Score soundbank protocol v1
+# Built-in piano
 
-`salamander-v3` is a separate, versioned resource. A `.psoundbank` is a ZIP with the exact paths `manifest.json`, `manifest.sig` and the listed `samples/*.flac` files. The manifest declares schema 1, bank ID and semantic version, author/source/license, format, an inventory of file sizes and SHA-256 values and an explicit table of pitch regions, recorded roots and velocity regions. The binary signature is RSA PKCS#1 v1.5/SHA-256 over the exact UTF-8 manifest bytes. Import requires the correct trust domain, 30 roots and complete nonoverlapping 88-key × 127-velocity coverage across 16 layers per root. An installed version is authoritative only after its files have been bounded, streamed, hashed and its private-directory pointer committed atomically. Manual install and download use the same validator. A failed installation does not replace the active pointer.
+The Android app includes the piano in the APK. After importing a MIDI, MusicXML or MXL score, tap Play to hear it offline. No audio download, file picker, catalog, installation or external resource is required. PDF scores are for reading. The optional MIDI input sound switch affects monitoring during practice only.
 
-The downloader accepts an HTTPS URL to a small JSON catalog containing base64 `payload` and `signature` fields. The signed payload is a JSON object with `schemaVersion:1`, `id:"salamander-v3"`, `version`, `url`, `bytes` and lowercase `sha256`. Downloaded partials are content-addressed by that signed SHA-256. Resume requires an exact HTTP Content-Range, or restarts from zero when the server returns 200. HTTPS is checked at every redirect, and APK/theme signing is a separate concern. A catalog match alone never installs unverified bytes.
+## Recordings and playback
 
-QA accepts only the separate embedded development public key in the `.qa` package. Production soundbank trust and a public catalog URL require a later release decision. The branch ships no public download URL or sample binaries. A QA tester can choose the locally built resource package in the Android document picker. The resource archive and signing key are independently maintained outside the source tree and the temporary report directory.
+[Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The APK includes the credit and change notice in `third-party-licenses/Salamander-Grand-Piano-V3.txt`.
 
-## Attribution and implementation
+We use 30 stereo recording positions from A0 through C8 in minor thirds, selecting the original attack samples at layers 5, 10 and 14. Each of the 88 keys plays within one semitone of a recording. The player selects a layer at velocities 1–60, 61–92 or 93–127. It interpolates gain in decibels based on attack levels measured over the first 450 ms of each source. The samples retain the recorded decay. The player schedules independent voices and handles release and sustain. Separate hammer, resonance and pedal noise recordings are omitted.
 
-Salamander Grand Piano V3 by Alexander Holm, [original archive](https://archive.org/details/SalamanderGrandPianoV3), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The checked 48 kHz/24-bit original archive identifies SHA-1 `90dfa11fa1f812a1cd956f38e66bc82820c918aa`. The included pack script takes the original unretuned attack regions and transcodes them to lossless FLAC without resampling, truncating, dropping stereo channels or reducing velocity layers. A 30-root map in minor thirds covers 88 keys. Web Audio uses distinct scheduled voices, a ramped natural release and CC64 hold. The original SFZ-specific resonance, hammer and pedal noise regions are not implemented. Encoded FLACs retain 24-bit PCM. Web Audio decodes to float playback buffers at the device audio rate.
+Vite copies `prototype/android-tablet-v1/public/piano` into the package. Web Audio decodes samples as needed with a bounded cache. Fetches are same-origin only and reject redirects. Android manages audio focus through `ScoreAudioFocus`. Old experimental installs and their files are neither consulted nor removed.
 
-Lookahead schedules against the audio implementation while the transport uses a single monotonic score clock. Pause, stop, seek, loop, background and focus loss cancel old scheduled nodes. Seek restores score notes that would still be audible, including notes held by CC64, using their elapsed sample offset. An LRU decoded buffer cache and voice cap bound use; 128 is the initial configured cap and requires measurement on target hardware.
+## Reproducing the assets
 
-The player keeps the existing sampled velocity layers, voice gain and release envelopes. Its mix uses a `volume^1.7` response, nominal +9 dB final-bus headroom compensation, an overload compressor and a smooth safety ceiling. The metronome is attenuated before the mix. Existing per-piece volume values carry forward and new scores default to 85%. This processing runs inside Web Audio. Android's media setting and other apps' volume remain under system control.
+Normal builds use the bundled files directly. Only when regenerating the assets, use Python 3.11+ and FFmpeg with libopus.
+
+```sh
+python scripts/build-builtin-piano.py /path/to/SalamanderGrandPianoV3_48khz24bit.tar.bz2
+node scripts/score-practice-test.cjs
+```
+
+The generator checks the original 48 kHz / 24-bit archive against SHA-1 `90dfa11fa1f812a1cd956f38e66bc82820c918aa`. It encodes 90 stereo Ogg Opus files at 64 kbps VBR and writes the relative levels in `src/score/pianoLevels.ts` within the Android web project. Review regenerated audio and the level table before changing the pinned asset digests. Encoded bytes can vary between FFmpeg or libopus builds.

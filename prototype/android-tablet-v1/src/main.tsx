@@ -14,7 +14,7 @@ import {
   createBrowserAndroidSightReadingRuntime,
   formatReactionTime
 } from './sightReadingIntegration'
-import type { AndroidBluetoothMidiConnectionState } from './androidBluetoothMidi'
+import type { AndroidBluetoothMidiConnectionState, MidiTransport } from './androidBluetoothMidi'
 import {
   formatHistoryDuration,
   formatHistoryPercentage,
@@ -56,6 +56,7 @@ import {
   type ChordSettings
 } from './chordPractice/settings'
 import { CapacitorPreferencesBackend } from './androidPersistence'
+import { pianoAudioPreferences } from './score/audioPreferences'
 import { useTranslation } from 'react-i18next'
 import { AppPreferencesRepository } from './localization/appPreferences'
 import { LocalizationService } from './localization/localizationService'
@@ -153,7 +154,6 @@ declare const __QA_BUILD__: boolean
 declare const __SCORE_PRACTICE__: boolean
 const SCORE_PRACTICE_ENABLED = typeof __SCORE_PRACTICE__ !== 'undefined' && __SCORE_PRACTICE__
 const ScorePractice = lazy(() => import('./score/ScorePractice').then(module => ({ default: module.ScorePractice })))
-const PianoSounds = lazy(() => import('./score/PianoSounds').then(module => ({ default: module.PianoSounds })))
 declare const __ANDROID_VERSION_CODE__: number
 declare const __ANDROID_VERSION_NAME__: string
 
@@ -161,7 +161,6 @@ type ScreenId =
   | 'home'
   | 'practice'
   | 'score-practice'
-  | 'score-soundbank'
   | 'tools'
   | 'chord-query-tool'
   | 'scale-key-signature-tool'
@@ -191,6 +190,11 @@ type IconName =
   | 'music'
   | 'arrow-left'
   | 'bluetooth'
+  | 'usb'
+  | 'keyboard'
+  | 'sight'
+  | 'chord'
+  | 'interval'
   | 'book'
   | 'chart'
   | 'check'
@@ -291,7 +295,7 @@ interface UpdaterUiContextValue {
 const UpdaterUiContext = createContext<UpdaterUiContextValue | null>(null)
 
 interface AppNavigationContextValue {
-  openAuxiliary: (screen: 'midi' | 'update' | 'score-practice' | 'score-soundbank') => void
+  openAuxiliary: (screen: 'midi' | 'update' | 'score-practice') => void
   returnFromAuxiliary: (fallback: ScreenId) => void
 }
 
@@ -428,7 +432,17 @@ function Icon({ name, size = 24 }: { name: IconName; size?: number }): JSX.Eleme
       case 'settings':
         return <><circle {...common} cx="12" cy="12" r="3" /><path {...common} d="M19.2 13.8c.1-.6.1-1.2 0-1.8l2-1.5-2-3.4-2.4 1a8 8 0 0 0-1.6-.9L14.9 4h-4l-.4 3.2c-.6.2-1.1.5-1.6.9l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 1.8l-2 1.5 2 3.4 2.4-1c.5.4 1 .7 1.6.9l.4 3.2h4l.4-3.2c.6-.2 1.1-.5 1.6-.9l2.4 1 2-3.4z" /></>
       case 'bluetooth':
-        return <path {...common} d="m8 7 8 10V7l-8 10 8-5-8-5z" />
+        return <path {...common} d="M5.5 6.5 17 17.2 11.5 22V2L17 6.8 5.5 17.5" />
+      case 'usb':
+        return <><path {...common} d="M12 20V4M12 16l-6-5V8m6 5 6-4V6" /><path fill="currentColor" d="M9 5l3-5 3 5zM16 3h4v4h-4z" /><circle fill="currentColor" cx="6" cy="8" r="2" /><circle fill="currentColor" cx="12" cy="20" r="2.7" /></>
+      case 'keyboard':
+        return <><rect {...common} x="2" y="5" width="20" height="14" rx="2" /><path {...common} d="M7 13v6m5-6v6m5-6v6" /><path fill="currentColor" d="M5.4 5h3.2v8H5.4zm5 0h3.2v8h-3.2z" /></>
+      case 'sight':
+        return <><path {...common} d="M15.5 16V3" /><ellipse fill="currentColor" cx="11.5" cy="17" rx="5" ry="3.4" transform="rotate(-24 11.5 17)" /></>
+      case 'chord':
+        return <><path {...common} d="M15.5 18V2.5" />{[7, 13, 19].map(y => <ellipse key={y} fill="currentColor" cx="12" cy={y} rx="4.5" ry="2.6" transform={`rotate(-20 12 ${y})`} />)}</>
+      case 'interval':
+        return <><path {...common} d="M9.5 17V6m5 1v11" /><g fill="currentColor"><ellipse cx="6.5" cy="18" rx="4" ry="2.8" transform="rotate(-20 6.5 18)" /><ellipse cx="17.5" cy="6" rx="4" ry="2.8" transform="rotate(-20 17.5 6)" /></g></>
       case 'play':
         return <path {...common} d="m9 6 9 6-9 6z" />
       case 'pause':
@@ -476,7 +490,7 @@ function navigate(screen: ScreenId): void {
 function readScreen(): ScreenId {
   const value = window.location.hash.replace(/^#\/?/, '') as ScreenId
   if (__QA_BUILD__ && value === 'update') return 'settings'
-  if ((value === 'score-practice' || value === 'score-soundbank') && SCORE_PRACTICE_ENABLED) return value
+  if (value === 'score-practice' && SCORE_PRACTICE_ENABLED) return value
   return screens.some((screen) => screen.id === value) ? value : 'home'
 }
 
@@ -537,6 +551,27 @@ function useViewportMetrics(): ViewportMetrics | null {
   return metrics
 }
 
+function midiIcon(transport?: MidiTransport): IconName {
+  return transport === 'usb' ? 'usb' : transport === 'bluetooth' ? 'bluetooth' : 'keyboard'
+}
+
+/** Only describe a disconnection if this exercise has actually had an input. */
+function useHadMidiInput(ready: boolean): boolean {
+  const [hadInput, setHadInput] = useState(ready)
+  useEffect(() => { if (ready) setHadInput(true) }, [ready])
+  return hadInput
+}
+
+function MidiConnectAction({ wide = false }: { wide?: boolean }): JSX.Element {
+  const { t } = useTranslation('midi')
+  const { openAuxiliary } = useAppNavigation()
+  return (
+    <button className={wide ? 'primary-action is-wide' : 'secondary-action midi-reconnect'} type="button" onClick={() => openAuxiliary('midi')}>
+      <Icon name="keyboard" size={22} />{t('connectMidi')}
+    </button>
+  )
+}
+
 function MidiStatusButton({ compact = false, interactive = true }: { compact?: boolean; interactive?: boolean }): JSX.Element {
   const { t } = useTranslation('midi')
   const { runtime } = useMidiUi()
@@ -544,7 +579,7 @@ function MidiStatusButton({ compact = false, interactive = true }: { compact?: b
   const status = presentLocalizedMidiStatus(runtime, t)
   const content = (
     <>
-      <span className="midi-status__signal"><Icon name="bluetooth" size={18} /></span>
+      <span className="midi-status__signal"><Icon name={midiIcon(runtime.bluetoothSnapshot.activeInput?.transport)} size={20} /></span>
       {!compact ? <span><strong>{status.label}</strong><small>{status.detail}</small></span> : null}
       <i aria-hidden="true" />
     </>
@@ -712,15 +747,15 @@ function HomeScreen({
           ) : <h1>{t('headlineFirst')}<br />{t('headlineSecond')}</h1>}
           <div className={`home-practice-actions${scorePracticeEnabled ? ' has-score-practice' : ''}`}>
             <button className="primary-action" type="button" onClick={() => navigate('sight-ready')}>
-              <Icon name="play" />
+              <Icon name="sight" />
               {practiceT('sightTitle')}
             </button>
             <button className="primary-action" type="button" onClick={() => navigate('chord-mode-select')}>
-              <Icon name="book" />
+              <Icon name="chord" />
               {practiceT('chordTitle')}
             </button>
             <button className="primary-action" disabled={!intervalSettingsReady} type="button" onClick={() => navigate('interval-practice')}>
-              <Icon name="book" />
+              <Icon name="interval" />
               {practiceT('intervalTitle')}
             </button>
             {scorePracticeEnabled && <button className="primary-action" type="button" onClick={() => openAuxiliary('score-practice')}>
@@ -762,7 +797,7 @@ function HomeScreen({
           ) : <Icon name="chevron" size={20} />}
         </button>
         <button className={`glance-item${composedHome ? ' is-midi' : ''}`} type="button" onClick={() => openAuxiliary('midi')}>
-          <span className="glance-icon is-blue"><Icon name="bluetooth" /></span>
+          <span className="glance-icon is-blue"><Icon name={midiIcon(runtime.bluetoothSnapshot.activeInput?.transport)} /></span>
           <span><small>{t('midiInput')}</small><strong>{midiStatus.label}</strong><em>{midiStatus.detail}</em></span>
           {composedHome ? (
             <span className="themed-glance-art is-midi" aria-hidden="true">
@@ -838,9 +873,9 @@ function PracticeHubScreen({
         )}
         <div className={`practice-module-grid has-interval${scorePracticeEnabled ? ' has-score-practice' : ''}${composedPractice ? ' themed-practice-module-grid' : ''}`}>
           <button className={`module-card${composedPractice ? ' themed-practice-card is-sight' : ''}`} type="button" onClick={() => navigate('sight-ready')}>
-            <span className="module-card__icon"><Icon name="book" size={30} /></span>
+            <span className="module-card__icon"><Icon name="sight" size={30} /></span>
             <span className="module-card__copy">
-              <small>{t('sightCategory')}</small>
+              {composedPractice && <small>{t('sightCategory')}</small>}
               <strong>{t('sightTitle')}</strong>
               <em>{t('sightDescription')}</em>
             </span>
@@ -852,9 +887,9 @@ function PracticeHubScreen({
             ) : <Icon name="chevron" />}
           </button>
           <button className={`module-card${composedPractice ? ' themed-practice-card is-chord' : ''}`} type="button" onClick={() => navigate('chord-mode-select')}>
-            <span className="module-card__icon is-amber"><Icon name="grid" size={30} /></span>
+            <span className="module-card__icon is-amber"><Icon name="chord" size={30} /></span>
             <span className="module-card__copy">
-              <small>{t('chordCategory')}</small>
+              {composedPractice && <small>{t('chordCategory')}</small>}
               <strong>{t('chordTitle')}</strong>
               <em>{t('chordDescription')}</em>
             </span>
@@ -866,9 +901,9 @@ function PracticeHubScreen({
             ) : <Icon name="chevron" />}
           </button>
           <button className={`module-card interval-practice-card${intervalCollage ? ' interval-notebook-card' : ''}`} disabled={!intervalSettingsReady} type="button" onClick={() => navigate('interval-practice')}>
-            <span className={`module-card__icon ${intervalCollage ? 'is-blue' : 'is-violet'}`}><Icon name="chart" size={30} /></span>
+            <span className="module-card__icon is-blue"><Icon name="interval" size={30} /></span>
             <span className="module-card__copy">
-              <small>{t('intervalCategory')}</small>
+              {composedPractice && <small>{t('intervalCategory')}</small>}
               <strong>{t('intervalTitle')}</strong>
               <em>{t('intervalDescription')}</em>
             </span>
@@ -880,7 +915,7 @@ function PracticeHubScreen({
           {scorePracticeEnabled && <button className="module-card score-practice-card" type="button" onClick={onOpenScore}>
             <span className="module-card__icon is-emerald"><Icon name="music" size={30} /></span>
             <span className="module-card__copy">
-              <small>{t('scorePractice:hubCategory')}</small>
+              {composedPractice && <small>{t('scorePractice:hubCategory')}</small>}
               <strong>{t('scorePractice:title')}</strong>
               <em>{t('scorePractice:hubDescription')}</em>
             </span>
@@ -904,6 +939,7 @@ function IntervalPracticeSetupScreen({
   settings: IntervalPracticeSettings
 }): JSX.Element {
   const { t } = useTranslation('intervalPractice')
+  const { runtime } = useMidiUi()
   const questionCountOptions = INTERVAL_QUESTION_COUNT_OPTIONS.map((value) => ({
     label: value === 'endless' ? t('unlimited') : t('questions', { count: value }),
     value
@@ -936,7 +972,10 @@ function IntervalPracticeSetupScreen({
             title={t('questionCount')}
           />
         </div>
-        <button className="primary-action is-wide interval-start-button" type="button" onClick={onStart}><Icon name="play" />{t('start')}</button>
+        <div className="interval-ready-actions" data-ready={runtime.midiReady}>
+          {!runtime.midiReady && <MidiConnectAction />}
+          <button className="primary-action is-wide interval-start-button" type="button" onClick={onStart}><Icon name="play" />{t('start')}</button>
+        </div>
       </section>
     </ProductFrame>
   )
@@ -967,6 +1006,7 @@ function IntervalPracticeActiveScreen({
   const [foregroundLayout, setForegroundLayout] = useState({ textClip: 'inset(50%)', dockClip: 'inset(50%)', anchorStyle: {} as CSSProperties })
   const [showEarlyEnd, setShowEarlyEnd] = useState(false)
   const transportReady = midiRuntime.midiReady
+  const hasHadInput = useHadMidiInput(transportReady)
   const inputBoundary = `${midiRuntime.midiSource}:${midiRuntime.midiInput.boundary}:${midiRuntime.midiBoundaryVersion}`
   const inputBoundaryRef = useRef(inputBoundary)
   const practiceState = snapshot.practiceState
@@ -1061,7 +1101,7 @@ function IntervalPracticeActiveScreen({
     ? 'correct'
     : judgementPhase === 'WRONG_WAIT_RELEASE' ? 'wrong_note' : null
   const judgementMessage = paused
-    ? !transportReady ? t('midiPaused') : t('paused')
+    ? !transportReady ? t(hasHadInput ? 'midiPaused' : 'midi:notReady') : t('paused')
     : judgementPhase === 'COLLECTING'
       ? t('receiving')
       : judgementPhase === 'WRONG_WAIT_RELEASE'
@@ -1107,14 +1147,18 @@ function IntervalPracticeActiveScreen({
         <div className="interval-question-copy interval-focus-prompt">
           <div className="interval-focus-prompt__identity"><span>{page.intervalName}</span><small>{progressLabel}</small></div>
           <strong>{page.prompt}</strong>
-          <span className={`interval-focus-feedback is-${paused ? 'paused' : judgementPhase === 'SUCCESS' ? 'success' : judgementPhase === 'WRONG_WAIT_RELEASE' ? 'danger' : 'neutral'}`} role="status" aria-live="polite">{judgementMessage}</span>
+          <span className={`interval-focus-feedback is-${paused ? 'paused' : judgementPhase === 'SUCCESS' ? 'success' : judgementPhase === 'WRONG_WAIT_RELEASE' ? 'danger' : 'neutral'}`} role="status" aria-live="polite">{paused ? null : judgementMessage}</span>
         </div>
         <section ref={stageRef} className={`interval-focus-stage has-${notationFeedback ?? 'neutral'}`} aria-label={t('notation')}>
           <NotationPaper keySignature="C" label={page.notation.ariaLabel} notes={page.notation.notes} staffMode="grand" feedback={notationFeedback} />
           <div className="interval-answer-caption">
             <span>{page.notation.answerLabel ?? page.rootLabel}</span>
           </div>
-          {paused ? <div className="chord-pause-overlay interval-pause-overlay"><Icon name="pause" size={34} /><strong>{judgementMessage}</strong></div> : null}
+          {paused ? <div className="chord-pause-overlay interval-pause-overlay" role="status">
+            <Icon name="pause" size={32} />
+            <strong>{judgementMessage}</strong>
+            {!transportReady && <MidiConnectAction />}
+          </div> : null}
         </section>
       </main>
       {showEarlyEnd ? (
@@ -1199,6 +1243,26 @@ const THEORY_TOOLS = [
   { id: 'scale', title: '自然大调音阶与调号', detail: '查看自然大调音阶与五线谱调号', screen: 'scale-key-signature-tool' }
 ] as const
 
+/** Decorative staff fragments, independent of the interactive notation renderer. */
+function ToolMotif({ kind }: { kind: typeof THEORY_TOOLS[number]['id'] }): JSX.Element {
+  const positions = kind === 'chord' ? [[80, 49], [80, 39], [80, 29]] : [[56, 44], [106, 24]]
+  return (
+    <svg className="tool-motif" aria-hidden="true" viewBox="0 -7 160 82" fill="currentColor">
+      <path d="M3 14h154M3 24h154M3 34h154M3 44h154M3 54h154" stroke="currentColor" opacity=".35" />
+      {kind === 'scale' ? (
+        <g transform="translate(58 14)">
+          {[0, 15, -5].map((dy, n) => (
+            <g key={dy} transform={`translate(${n * 22} ${dy})`}>
+              <path d="M-3.5-11V13M3.5-13V11" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M-7-3l14-5v4L-7 1zm0 8 14-5v4l-14 5z" />
+            </g>
+          ))}
+        </g>
+      ) : positions.map(([x, y]) => <ellipse key={y} transform={`rotate(-19 ${x} ${y})`} cx={x} cy={y} rx="7.3" ry="4.45" />)}
+    </svg>
+  )
+}
+
 function ToolsHubScreen({ theme }: { theme: ThemeDefinition }): JSX.Element {
   const { t } = useTranslation('tools')
   const toolsVisual = theme.capabilities.toolsVisual
@@ -1210,14 +1274,16 @@ function ToolsHubScreen({ theme }: { theme: ThemeDefinition }): JSX.Element {
       type="button"
       onClick={() => navigate(tool.screen)}
     >
-      <span className="tool-card__icon"><Icon name="tools" size={27} /></span>
+      {composedTools
+        ? <span className="tool-card__icon"><Icon name="tools" size={27} /></span>
+        : <span className={`tool-card__staff is-${tool.id}`}><ToolMotif kind={tool.id} /></span>}
       <span className="tool-card__copy"><strong>{t(`${tool.id}Title`)}</strong><small>{t(`${tool.id}Detail`)}</small></span>
       {composedTools ? (
         <span className="themed-tool-card__art" aria-hidden="true">
           <img src={composedTools.assets[tool.id]} alt="" />
         </span>
       ) : null}
-      <em>{t(composedTools ? 'openTool' : 'open')} <Icon name="chevron" size={15} /></em>
+      {composedTools ? <em>{t('openTool')} <Icon name="chevron" size={15} /></em> : <Icon name="chevron" size={22} />}
     </button>
   ))
 
@@ -2112,6 +2178,7 @@ function ChordPracticeScreen({
   const chordToneText = preview
     ? mockChord.writtenPitches.map((pitch) => pitch.spelling.replace(/\d+$/, '')).join(' · ')
     : liveQuestion?.blockNotes.map(formatWrittenPitchClass).join(' · ') ?? ''
+  const hasHadInput = useHadMidiInput(midiRuntime.midiReady)
   const paused = !preview && snapshot.status === 'SUSPENDED'
   const resumeWaitingForRelease = snapshot.judgement?.state.phase === 'RESUME_WAIT_ALL_KEYS_UP'
   const activeQuestionCount = snapshot.questionCount
@@ -2212,15 +2279,21 @@ function ChordPracticeScreen({
             fontErrorLabel={t('fontFailed')}
           />
           {paused ? (
-            <div className="chord-pause-overlay"><Icon name="pause" size={34} /><strong>{t('paused')}</strong></div>
+            <div className="chord-pause-overlay" role="status">
+              <Icon name="pause" size={32} />
+              <strong>{!snapshot.transportReady
+                ? t(hasHadInput ? 'disconnected' : 'midi:notReady')
+                : t(resumeWaitingForRelease ? 'releaseResume' : 'paused')}</strong>
+              {!snapshot.transportReady && <MidiConnectAction />}
+            </div>
           ) : null}
         </section>
 
         <section className={`chord-stage-prompt is-${presentation.semantic}`} aria-live="polite">
           <span className="chord-stage-prompt__icon">
-            <Icon name={presentation.semantic === 'success' ? 'check' : presentation.semantic === 'danger' ? 'close' : presentation.semantic === 'warning' ? 'clock' : 'play'} />
+            <Icon name={paused ? 'pause' : presentation.semantic === 'success' ? 'check' : presentation.semantic === 'danger' ? 'close' : presentation.semantic === 'warning' ? 'clock' : 'play'} />
           </span>
-          <div><small>{t('currentStage', { stage: presentation.stageLabel })}</small><strong>{paused ? t(!snapshot.transportReady ? 'disconnected' : resumeWaitingForRelease ? 'releaseResume' : 'paused') : presentation.prompt}</strong></div>
+          <div><small>{t('currentStage', { stage: presentation.stageLabel })}</small><strong>{paused ? t('paused') : presentation.prompt}</strong></div>
         </section>
 
         <footer className="chord-progress-footer">
@@ -2231,7 +2304,7 @@ function ChordPracticeScreen({
       </main>
 
       {showEarlyEnd ? (
-        <PracticeEarlyExitDialog moduleTitle={t(`modes.${mode}`)} completed={snapshot.counters.completedQuestions} total={snapshot.questionCount} icon={<Icon name="stop" />} onCancel={earlyExit.cancel} onSave={() => onExplicitEnd()} onDiscard={() => onExplicitEnd(false)} />
+        <PracticeEarlyExitDialog moduleTitle={t(`modes.${mode}`)} completed={snapshot.counters.completedQuestions} canSave={snapshot.counters.completedQuestions > 0} total={snapshot.questionCount} icon={<Icon name="stop" />} onCancel={earlyExit.cancel} onSave={() => onExplicitEnd()} onDiscard={() => onExplicitEnd(false)} />
       ) : null}
       {settingsOpen ? (
         <ChordSettingsDrawer
@@ -2270,7 +2343,7 @@ function SightReadyScreen({
           <div className="section-heading">
             <div><span className="eyebrow">{t('preview')}</span><h1>{t('previewTitle', { staff: t(`staffs.${settings.staffMode}`) })}</h1></div>
             <div className="ready-heading-actions">
-              <span className="ready-badge">{t('ready')}</span>
+              {runtime.midiReady && <span className="ready-badge">{t('ready')}</span>}
               <button aria-label={t('settings')} className="icon-button" type="button" onClick={() => setSettingsOpen(true)}><Icon name="settings" /></button>
             </div>
           </div>
@@ -2286,7 +2359,7 @@ function SightReadyScreen({
           <div>
             <span className="eyebrow">{t('sessionSettings')}</span>
             <h2>{t(settings.noteMode === 'double' ? 'pairQuestions' : 'singleQuestions', { count: settings.questionCount })}</h2>
-            <p>{midiStatus.tone === 'connected'
+            <p>{runtime.midiReady
               ? t('connectedHelp', { device: midiStatus.label })
               : t('connectHelp')}</p>
           </div>
@@ -2296,12 +2369,16 @@ function SightReadyScreen({
             <div><small>{t('questionCount')}</small><strong>{settings.questionCount}</strong></div>
             <div><small>{t('timeLimit')}</small><strong>{t('fixedSeconds', { count: answerTimeLimitSeconds })}</strong></div>
           </div>
-          <button className="ready-device" type="button" onClick={() => openAuxiliary('midi')}>
-            <span><Icon name="bluetooth" /></span><div><strong>{midiStatus.label}</strong><small>{midiStatus.detail}</small></div><i className={`is-${midiStatus.tone}`} />
-          </button>
-          <button className="primary-action is-wide" type="button" onClick={onStart}>
-            <Icon name="play" />{t('start')}
-          </button>
+          <div className="ready-input">
+            {runtime.midiReady && <button className="ready-device" type="button" onClick={() => openAuxiliary('midi')}>
+              <span><Icon name={midiIcon(runtime.bluetoothSnapshot.activeInput?.transport)} /></span><div><strong>{midiStatus.label}</strong><small>{midiStatus.detail}</small></div><i className={`is-${midiStatus.tone}`} />
+            </button>}
+            {runtime.midiReady ? (
+              <button className="primary-action is-wide" type="button" onClick={onStart}>
+                <Icon name="play" />{t('start')}
+              </button>
+            ) : <MidiConnectAction wide />}
+          </div>
         </aside>
       </section>
       {settingsOpen ? <SightSettingsDrawer onClose={() => setSettingsOpen(false)} onSettingsChange={onSettingsChange} settings={settings} /> : null}
@@ -2349,11 +2426,11 @@ function PracticeFocusHeader({
 
   return (
     <header className="focus-header">
-      <button className="focus-back" type="button" onClick={onRequestEnd}>
-        <Icon name="arrow-left" /><span>{t('end')}</span>
-      </button>
+      <div className="chord-focus-header__left">
+        <button className="focus-back" type="button" aria-label={t('end')} onClick={onRequestEnd}><Icon name="arrow-left" /></button>
+        <div><small>PIANO FUNDAMENTALS</small><strong>{t('title')}</strong></div>
+      </div>
       <div className="focus-progress">
-        <span>{t('title')}</span>
         <strong>{t('question', { index: questionIndex })} <em>/ {settings.questionCount}</em></strong>
       </div>
       <div className="focus-actions">
@@ -2361,6 +2438,9 @@ function PracticeFocusHeader({
         <button className="outline-action" disabled={resumeBlocked} type="button" onClick={onPauseToggle}>
           <Icon name={snapshot.isPaused ? 'play' : 'pause'} />
           <span>{t(snapshot.isPaused ? resumeBlocked ? 'waitingMidi' : 'resume' : 'pause')}</span>
+        </button>
+        <button className="outline-action focus-end" type="button" onClick={onRequestEnd}>
+          <Icon name="stop" /><span>{t('end')}</span>
         </button>
       </div>
       <div className="focus-time-track" aria-label={t('remainingTime')}>
@@ -2480,10 +2560,10 @@ function SightFocusScreen({
             </>
           ) : null}
           {snapshot.isPaused ? (
-            <div className="focus-paused-state">
+            <div className="focus-paused-state" role="status">
               <Icon name="pause" size={32} />
               <strong>{transportPause ? midiStatus.label : t('paused')}</strong>
-              {transportPause ? <small>{t(resumeBlocked ? 'reconnectHelp' : 'recoveredHelp')}</small> : null}
+              {resumeBlocked ? <MidiConnectAction /> : transportPause ? <small>{t('recoveredHelp')}</small> : null}
             </div>
           ) : null}
         </section>
@@ -2818,12 +2898,12 @@ function HistoryScreen({
   const emptyDetail = t(filter === 'interval' ? 'emptyIntervalDetail' : filter === 'chord' ? 'emptyChordDetail' : filter === 'sight' ? 'emptySightDetail' : 'emptyAllDetail')
   return (
     <ProductFrame active="history" className={composedHistory?.frameClassName} title={t('historyTitle')}>
-      <section className={`history-screen history-dashboard${composedHistory ? ' themed-history-dashboard' : ''}`}>
+      <section data-has-records={dashboard.summary.totalSessions > 0} className={`history-screen history-dashboard${composedHistory ? ' themed-history-dashboard' : ''}`}>
         <section className="history-dashboard__hero" aria-labelledby="history-dashboard-title">
           {composedHistory ? <img className="history-dashboard__hero-art" src={composedHistory.assets.hero} alt="" aria-hidden="true" /> : null}
           <div className="history-dashboard__hero-copy">
             <span className="eyebrow">PRACTICE JOURNAL</span>
-            <h1 id="history-dashboard-title">{t('journalHeadlineFirst')}<br />{t('journalHeadlineSecond')}</h1>
+            <h1 id="history-dashboard-title">{t('journalHeadlineFirst')}{!composedHistory && dashboard.summary.totalSessions > 0 ? ' ' : <br />}{t('journalHeadlineSecond')}</h1>
             <p>{dashboard.summary.totalSessions > 0 ? t('savedSessions', { count: dashboard.summary.totalSessions }) : t('journalEmpty')}</p>
           </div>
           {composedHistory ? <img className="history-dashboard__hero-memo" src={composedHistory.assets.memo} alt="" aria-hidden="true" /> : null}
@@ -3146,12 +3226,32 @@ function SettingsScreen({
   const { t } = useTranslation('settings')
   const { t: midiT } = useTranslation('midi')
   const { t: scoreT } = useTranslation('scorePractice')
+  const [midiPiano, setMidiPiano] = useState<boolean | null>(null)
+  const [savingPiano, setSavingPiano] = useState(false)
+  const [pianoError, setPianoError] = useState(false)
+  useEffect(() => {
+    if (!scorePracticeEnabled) return
+    let active = true
+    void pianoAudioPreferences.readMidiSound().then(value => {
+      if (active) setMidiPiano(value)
+    }).catch(() => { if (active) setPianoError(true) })
+    return () => { active = false }
+  }, [scorePracticeEnabled])
+  const toggleMidiPiano = async () => {
+    if (savingPiano || midiPiano === null) return
+    setSavingPiano(true)
+    try {
+      await pianoAudioPreferences.writeMidiSound(!midiPiano)
+      setMidiPiano(!midiPiano)
+      setPianoError(false)
+    } catch { setPianoError(true) }
+    finally { setSavingPiano(false) }
+  }
   const { runtime } = useMidiUi()
   const { snapshot: updater } = useUpdaterUi()
   const { openAuxiliary } = useAppNavigation()
   const settingsVisual = theme.capabilities.settingsVisual
   const themeRuntime = useThemeRuntime(themeManager)
-  const [showImporter, setShowImporter] = useState(false)
   const [infoRecord, setInfoRecord] = useState<InstalledThemeRecord | null>(null)
   const composedSettings = settingsVisual.kind === 'hero-cards' ? settingsVisual : null
   const visibleThemeOptions = SETTINGS_THEME_OPTIONS
@@ -3189,14 +3289,18 @@ function SettingsScreen({
             <div className="group-title"><span>{t('device')}</span><small>{t('deviceDescription')}</small></div>
             <SettingRow
               description={midiStatus.detail}
-              icon="bluetooth"
+              icon={midiIcon(runtime.bluetoothSnapshot.activeInput?.transport)}
               onClick={() => openAuxiliary('midi')}
               title={runtime.bluetoothSnapshot.connectedDeviceName ?? midiT('device')}
               action={<span className={`connected-label is-${midiStatus.tone}`}><i />{midiStatus.label}</span>}
             />
-            {scorePracticeEnabled && <SettingRow icon="music" title={scoreT('bank')}
-              description={scoreT('settingsAudioDescription')} onClick={() => openAuxiliary('score-soundbank')}
-              action={<Icon name="chevron" size={18} />} />}
+            {scorePracticeEnabled && <SettingRow icon="music" title={scoreT('inputSound')}
+              description={pianoError ? scoreT('errors.audioPreference') : scoreT('inputSoundHelp')}
+              action={<button role="switch" aria-checked={!!midiPiano} aria-label={scoreT('inputSound')}
+                className={midiPiano ? 'mock-switch is-on' : 'mock-switch'} type="button"
+                disabled={midiPiano === null || savingPiano} onClick={() => void toggleMidiPiano()}>
+                <small>{midiPiano === null ? '…' : scoreT(midiPiano ? 'audioOn' : 'audioOff')}</small><i />
+              </button>} />}
             {composedSettings ? <img alt="" aria-hidden="true" className="settings-card__decoration" src={composedSettings.assets.midi} /> : null}
           </section>
           <section className="settings-group settings-card settings-card--theme">
@@ -3228,8 +3332,7 @@ function SettingsScreen({
                   onInfo={() => setInfoRecord(record)}
                   record={record}
                 />
-              ))}</div> : <p className="settings-theme-empty">{t('noExternalThemes')}</p>}
-              {Capacitor.isNativePlatform() ? <button className="settings-import-theme" type="button" onClick={() => setShowImporter(true)}><Icon name="grid" size={18} />{t('importTheme')}</button> : null}
+              ))}</div> : null}
             </div>
             {composedSettings ? <img alt="" aria-hidden="true" className="settings-card__decoration" src={composedSettings.assets.theme} /> : null}
           </section>
@@ -3253,7 +3356,6 @@ function SettingsScreen({
           </section>
         </div>
       </section>
-      {showImporter ? <ThemePackageDialog manager={themeManager} onClose={() => { void themeManager.cancelInspection(); setShowImporter(false) }} /> : null}
       {infoRecord ? <ThemeInfoDialog active={theme.source === 'external' && String(theme.id) === infoRecord.themeId && theme.version === infoRecord.version} manager={themeManager} onClose={() => setInfoRecord(null)} record={infoRecord} /> : null}
     </ProductFrame>
   )
@@ -3287,14 +3389,14 @@ function MidiScreen(): JSX.Element {
   return (
     <div className="standalone-frame">
       <ProductHeader midiStatusInteractive={false} title={t('title')} onBack={() => returnFromAuxiliary('settings')} />
-      <main className="standalone-content">
+      <main className="standalone-content" data-midi-devices={midi.discoveredDevices.length > 0}>
         <section className="device-hero">
-          <div className="device-orbit"><span><Icon name="bluetooth" size={42} /></span><i /><i /><i /></div>
+          <div className="device-orbit"><span><Icon name={midiIcon(midi.activeInput?.transport)} size={42} /></span><i /><i /><i /></div>
           <span className={`connected-label large is-${status.tone}`}><i />{status.label}</span>
           <h1>{midi.connectedDeviceName ?? t('device')}</h1>
           <p>{t('heroDescription', { detail: status.detail })}</p>
           <button className="secondary-action midi-primary-action" disabled={action.disabled} type="button" onClick={action.run}>
-            <Icon name="refresh" />{action.label}
+            <Icon name={midi.connectionState === 'CONNECTED' ? 'close' : scanActive ? 'stop' : 'refresh'} />{action.label}
           </button>
         </section>
         <section className="device-details">
@@ -3325,7 +3427,7 @@ function MidiScreen(): JSX.Element {
                     type="button"
                     onClick={() => { void runtime.midiInput.connect(device.id, selectedPorts[device.id] ?? ports[0]?.portNumber) }}
                   >
-                    <span><Icon name="bluetooth" /></span>
+                    <span><Icon name={midiIcon(device.transport)} /></span>
                     <span><strong>{device.name}</strong><small>{device.manufacturer || device.product ? t('candidateDetail', { transport: device.transport === 'usb' ? 'USB MIDI' : 'Bluetooth MIDI', manufacturer: device.manufacturer ?? device.product! }) : device.transport === 'usb' ? 'USB MIDI' : 'Bluetooth MIDI'}</small></span>
                     <em>{t(connected ? 'connected' : needsPort ? 'selectPort' : device.source === 'midiManager' && !ports.length ? 'noInputPort' : 'connect')}</em>
                   </button>
@@ -3343,7 +3445,7 @@ function MidiScreen(): JSX.Element {
             {!bluetoothAvailable ? <p>{t(bluetoothReason === 'PERMISSION_REQUIRED' || bluetoothReason === 'PERMISSION_DENIED' ? 'bluetoothPermission' : bluetoothReason === 'BLUETOOTH_OFF' ? 'bluetoothOffAvailableUsb' : 'bluetoothUnsupported')}</p> : null}
           </div>
           <button className="secondary-action" disabled={!bluetoothAvailable && !['PERMISSION_REQUIRED', 'PERMISSION_DENIED'].includes(bluetoothReason)} type="button" onClick={() => { void (bluetoothAvailable ? runtime.midiInput.scan() : runtime.midiInput.requestPermissions()) }}>
-            <Icon name="refresh" />{t(bluetoothAvailable ? 'scan' : 'allowDevices')}
+            <Icon name="bluetooth" />{t(bluetoothAvailable ? 'scan' : 'allowDevices')}
           </button>
         </section>
       </main>
@@ -3833,7 +3935,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
     void practiceKeepAwake.dispose()
   }, [practiceKeepAwake])
 
-  const openAuxiliary = useCallback((destination: 'midi' | 'update' | 'score-practice' | 'score-soundbank'): void => {
+  const openAuxiliary = useCallback((destination: 'midi' | 'update' | 'score-practice'): void => {
     const origin = screenRef.current
     if (origin === destination) return
     if (destination === 'score-practice') {
@@ -3957,7 +4059,7 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
         'sight-active', 'sight-correct', 'sight-wrong', 'sight-timeout'
       ]
 
-      if (currentScreen === 'midi' || currentScreen === 'update' || currentScreen === 'score-soundbank') {
+      if (currentScreen === 'midi' || currentScreen === 'update') {
         returnFromAuxiliary('settings')
         return
       }
@@ -4099,7 +4201,6 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
   const content = (() => {
     switch (screen) {
       case 'score-practice': return null
-      case 'score-soundbank': return <Suspense fallback={null}><PianoSounds onBack={() => returnFromAuxiliary('settings')} /></Suspense>
       case 'home': return <HomeScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} />
       case 'practice': return <PracticeHubScreen chordHistory={chordPersistenceSnapshot} chordPersistence={chordPersistence} intervalSettingsReady={intervalSettingsReady} settings={settings} theme={activeTheme} scorePracticeEnabled={SCORE_PRACTICE_ENABLED} onOpenScore={() => openAuxiliary('score-practice')} />
       case 'tools': return <ToolsHubScreen theme={activeTheme} />
@@ -4197,15 +4298,14 @@ function App({ runtime, themeManager }: { runtime: AndroidSightReadingRuntime; t
               {content}
               {SCORE_PRACTICE_ENABLED && (screen === 'score-practice' || screen === scoreAuxiliary.current) && <div hidden={screen !== 'score-practice'}>
                 <Suspense fallback={null}><ScorePractice onBack={exitScoreLibrary} midi={runtime}
-                  suspended={screen !== 'score-practice'} onMidiSetup={() => openAuxiliary('midi')}
-                  onPianoSounds={() => openAuxiliary('score-soundbank')} /></Suspense>
+                  suspended={screen !== 'score-practice'} onMidiSetup={() => openAuxiliary('midi')} /></Suspense>
               </div>}
             </div>
           </ThemeRecoveryBoundary>
           <PersistenceErrorNotice runtime={runtime} />
           <ChordPersistenceErrorNotice persistence={chordPersistenceSnapshot} />
           <IntervalPersistenceErrorNotice coordinator={intervalPersistence} persistence={intervalPersistenceSnapshot} />
-          {SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' && screen !== 'score-soundbank' ? (
+          {SHOW_DEVELOPMENT_TOOLS && screen !== 'score-practice' ? (
             <ReviewDock
               active={screen}
               chordCaseId={chordCaseId}

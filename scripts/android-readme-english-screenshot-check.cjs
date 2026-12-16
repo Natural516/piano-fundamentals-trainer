@@ -39,17 +39,23 @@ test('projection-only legacy caller remains verbatim; no translation guesses or 
 })
 test('actual Light History renders English hero and existing records without CJK; Chinese wording preserved',async()=>{
   const theme={id:'light',source:'builtin',capabilities:{historyVisual:{kind:'standard'}}}
-  await mounted('chord-flow',async h=>{
+  // Light uses the full two-line hero when empty, and a compact heading above records.
+  for (const hasRecords of [false, true]) await mounted('chord-flow',async h=>{
     const before=businessBytes(h.backend), original=JSON.stringify(record), writes=h.backend.writes.length
     assert.match(h.getText(),/每一次坚持，/)
     await h.switchTo('en');assert.match(h.getText(),/Every practice session/);assert.match(h.getText(),/brings your dreams closer\./)
-    assert.match(h.getText(),/Progressive practice · C Major/);assert.doesNotMatch(h.getText(),cjk)
-    assert.equal(h.renderer.root.findByProps({id:'history-dashboard-title'}).findAllByType('br').length,1)
+    if(hasRecords) assert.match(h.getText(),/Progressive practice · C Major/)
+    else assert.doesNotMatch(h.getText(),/Progressive practice · C Major/)
+    assert.doesNotMatch(h.getText(),cjk)
+    const title=h.renderer.root.findByProps({id:'history-dashboard-title'})
+    assert.equal(h.renderer.root.findByProps({className:'history-screen history-dashboard'}).props['data-has-records'],hasRecords)
+    assert.equal(title.findAllByType('br').length,hasRecords ? 0 : 1)
+    if(hasRecords) assert.equal(title.children.join(''),'Every practice session brings your dreams closer.')
     await h.switchTo('zh-CN');assert.match(h.getText(),/每一次坚持，/);assert.match(h.getText(),/都让梦想更靠近。/)
     assert.deepEqual(businessBytes(h.backend),before);assert.equal(JSON.stringify(record),original)
     assert.deepEqual(h.backend.writes.slice(writes).map(w=>w.key),[APP_PREFERENCES_KEY,APP_PREFERENCES_KEY])
   },{theme,render:({runtime,theme,ui})=>React.createElement(ui.HistoryScreen,{
-    runtime,theme,chordHistory:{status:'ready',records:[record]},chordPersistence:{refresh:async()=>{}},
+    runtime,theme,chordHistory:{status:'ready',records:hasRecords ? [record] : []},chordPersistence:{refresh:async()=>{}},
     intervalHistory:{status:'ready',records:[]},intervalPersistence:{refresh:async()=>{}},filter:'all',onFilterChange:()=>{},
     onOpenChordReport:()=>{throw Error('not a locale action')},onOpenIntervalReport:()=>{throw Error('not a locale action')}
   })})

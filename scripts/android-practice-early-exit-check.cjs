@@ -76,7 +76,10 @@ for (const name of Object.keys(fixtures)) {
     for (const progressed of [false, true]) await f.flow(async h => {
       await f.start(h); if (progressed) await progress(name, h)
       const bytes = shared.businessBytes(h.backend), writes = h.backend.writes.length, state = protectedState(h), c = JSON.stringify(counts(name, h))
-      await open(name, h); await chooseEnd(h); const discard = actions(h)[1].props.onClick
+      await open(name, h)
+      if (name !== 'chord' || progressed) await chooseEnd(h)
+      else assert.match(shared.text(dialog(h)), /不会生成练习记录/)
+      const discard = actions(h)[1].props.onClick
       await act(async () => { discard(); discard() }); await flush(name, h)
       assert.equal(h.state().screen, routeAfterExit[name]); assert.equal(h.host.current, null)
       assert.equal(records(name, h).length, 1); assert.deepEqual(shared.businessBytes(h.backend), bytes)
@@ -87,7 +90,17 @@ for (const name of Object.keys(fixtures)) {
   test('EARLY-EXIT-7/' + name, async () => {
     // Existing Chord no-progress save policy deliberately differs from Sight/Interval.
     await f.flow(async h => {
-      await f.start(h); await open(name, h); await chooseEnd(h); await click(actions(h)[0]); await flush(name, h)
+      await f.start(h); await open(name, h)
+      if (name === 'chord') {
+        await h.switchTo('en')
+        assert.match(shared.text(dialog(h)), /won’t create a practice record/)
+        await click(actions(h)[1])
+        assert.equal(h.state().screen, routeAfterExit.chord)
+        assert.equal(h.renderer.root.findAllByProps({ role: 'dialog' }).length, 0)
+      } else {
+        await chooseEnd(h); await click(actions(h)[0])
+      }
+      await flush(name, h)
       assert.equal(records(name, h).length, name === 'chord' ? 1 : 2)
       if (name !== 'chord') {
         const saved = name === 'sight' ? h.runtime.snapshot.report : h.persistence.snapshot.latestReport
@@ -98,9 +111,12 @@ for (const name of Object.keys(fixtures)) {
     })
   })
   test('EARLY-EXIT-6/' + name, async () => {
-    for (const cancellation of ['native-back', 'escape', 'close', 'backdrop']) await f.flow(async h => {
-      await f.start(h); const q = question(name, h), c = JSON.stringify(counts(name, h)), bytes = shared.businessBytes(h.backend), host = h.host.current
-      await open(name, h); await chooseEnd(h)
+    for (const progressed of [false, true]) for (const cancellation of ['native-back', 'escape', 'close', 'backdrop']) await f.flow(async h => {
+      await f.start(h)
+      if (progressed) await progress(name, h)
+      const q = question(name, h), c = JSON.stringify(counts(name, h)), bytes = shared.businessBytes(h.backend), host = h.host.current
+      await open(name, h)
+      if (name !== 'chord' || progressed) await chooseEnd(h)
       if (cancellation === 'native-back') await back(h)
       if (cancellation === 'escape') await act(async () => global.window.dispatchEvent({ type: 'keydown', key: 'Escape', preventDefault() {} }))
       if (cancellation === 'close') await click(dialog(h).findByProps({ 'aria-label': '取消退出，返回练习' }))
@@ -111,12 +127,15 @@ for (const name of Object.keys(fixtures)) {
       assert.equal(h.renderer.root.findAllByProps({ role: 'dialog' }).length, 0)
     })
     await f.flow(async h => {
-      await f.start(h); await act(async () => runtime(name, h).pause()); await open(name, h); await chooseEnd(h); await back(h)
+      await f.start(h); await act(async () => runtime(name, h).pause()); await open(name, h)
+      if (name !== 'chord') await chooseEnd(h)
+      await back(h)
       assert.equal(paused(name, h), true); assert.equal(records(name, h).length, 1)
     })
   })
   test('EARLY-EXIT-10/' + name, async () => f.flow(async h => {
-    await f.start(h); await open(name, h); await h.switchTo('en')
+    await f.start(h); if (name === 'chord') await progress(name, h)
+    await open(name, h); await h.switchTo('en')
     assert.deepEqual(actions(h).map(shared.text), ['Continue practice', 'End'])
     await chooseEnd(h); assert.deepEqual(actions(h).map(shared.text), ['Save and end', 'End without saving'])
     await f.roundTrip(h); assert.equal(dialog(h).props['data-exit-stage'], 'save-choice')

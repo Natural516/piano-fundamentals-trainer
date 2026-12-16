@@ -8,8 +8,8 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
 const git = (...args) => cp.execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 const { assertPublicReleaseFacts, assertNoLegacyRepositoryReferences, publicPathAudit } = require('./android-release-preflight.cjs')
 const properties = Object.fromEntries(read('android/version.properties').split(/\r?\n/).filter(line => /^\w+=/.test(line)).map(line => line.split('=')))
-assert.deepEqual(properties, { versionCode: '17', versionName: '1.7.2' })
-console.log('PASS Android release version source and public stable facts: 1.7.2 / code17')
+assert.deepEqual(properties, { versionCode: '18', versionName: '1.8.0' })
+console.log('PASS Android release version source and public stable facts: 1.8.0 / code18')
 
 const gradle = read('android/app/build.gradle')
 assert.match(gradle, /rootProject\.file\('version\.properties'\)/)
@@ -55,7 +55,7 @@ console.log('PASS real old Bocchi 1.0.0 definition uses standard Interval fallba
 const paths = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean)
 const documents = new Map(paths.filter(p => p.endsWith('.md')).map(p => [p, read(p)]))
 const publicSource = {paths, documents}
-assert.equal(assertPublicReleaseFacts(publicSource, '17', '1.7.2'), 12)
+assert.equal(assertPublicReleaseFacts(publicSource, '18', '1.8.0'), 12)
 const stableScreenshots = [
   'docs/screenshots/android-v1.7.1-home.png',
   'docs/screenshots/android-v1.7.1-sight-reading.png',
@@ -75,27 +75,28 @@ assert.ok(readme.includes('**Android 1.7.1 production app**'))
 assert.ok(readme.includes('**Android 1.7.2 正式应用**'))
 assert.ok(readme.includes('**Android 1.7.2 production app**'))
 assert.doesNotMatch(readme, /Development preview:|android-development-en-|android-v1\.6\.0-/)
-console.log('PASS exact screenshot paths: 6 Production Chinese + 6 Production English = 12, honest 1.7.1 unchanged pages / 1.7.2 report and analysis attribution')
+console.log('PASS exact screenshot paths: 6 Production Chinese + 6 Production English = 12, honest 1.7.1 Home and practice pages / 1.7.2 report and analysis attribution')
 
-const stableFact = '\nAndroid 1.7.2\n'
+const stableFact = '\nAndroid 1.8.0\n'
 assert.ok(readme.includes(stableFact), 'negative fixtures must mutate the actual stable release fact')
 const withReadme = source => ({paths, documents: new Map(documents).set('README.md', source)})
-for (const formatted of ['\nAndroid `1.7.2`\n', '\n**Android 1.7.2**\n']) {
-  assert.equal(assertPublicReleaseFacts(withReadme(readme.replace(stableFact, formatted)), '17', '1.7.2'), 12)
+for (const formatted of ['\nAndroid `1.8.0`\n', '\n**Android 1.8.0**\n']) {
+  assert.equal(assertPublicReleaseFacts(withReadme(readme.replace(stableFact, formatted)), '18', '1.8.0'), 12)
 }
 for (const invalid of [
   '\nAndroid 1.7.1\n',
-  '\nAndroid 1.7.20\n',
+  '\nAndroid 1.7.2\n',
+  '\nAndroid 1.8.00\n',
   '\nAndroid\n',
   '\n'
 ]) {
-  assert.throws(() => assertPublicReleaseFacts(withReadme(readme.replace(stableFact, invalid)), '17', '1.7.2'), /public README stable release/)
+  assert.throws(() => assertPublicReleaseFacts(withReadme(readme.replace(stableFact, invalid)), '18', '1.8.0'), /public README stable release/)
 }
-for (const invalidCode of ['16', '170', '']) {
-  const invalidChangelog = documents.get('CHANGELOG.md').replace('## 1.7.2 — 2026-10-12 — versionCode 17', `## 1.7.2 — 2026-10-12 — versionCode ${invalidCode}`)
-  assert.throws(() => assertPublicReleaseFacts({paths, documents: new Map(documents).set('CHANGELOG.md', invalidChangelog)}, '17', '1.7.2'))
+for (const invalidCode of ['16', '17', '180', '']) {
+  const invalidChangelog = documents.get('CHANGELOG.md').replace('## 1.8.0 — 2026-12-16 — versionCode 18', `## 1.8.0 — 2026-12-16 — versionCode ${invalidCode}`)
+  assert.throws(() => assertPublicReleaseFacts({paths, documents: new Map(documents).set('CHANGELOG.md', invalidChangelog)}, '18', '1.8.0'))
 }
-assert.throws(() => assertPublicReleaseFacts({...publicSource, paths: paths.filter(file => file !== stableEnglishScreenshots[0])}, '17', '1.7.2'), /missing screenshots/)
+assert.throws(() => assertPublicReleaseFacts({...publicSource, paths: paths.filter(file => file !== stableEnglishScreenshots[0])}, '18', '1.8.0'), /missing screenshots/)
 console.log('PASS release facts are Markdown-independent and reject wrong/missing values, prefix matches and missing screenshots')
 publicPathAudit(paths)
 assertNoLegacyRepositoryReferences(documents, 'integration public docs')

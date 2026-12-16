@@ -16,10 +16,10 @@ function normalize(file, source) {
   source = require('./android-sight-slow-ranking-contract.cjs').normalize(file, score.normalize(file, clean(source)))
   file = historicalPath(file)
   if(file === nativeTestPath) source = source
-    .replace('assertEquals("1.7.2", BuildConfig.VERSION_NAME)', 'assertEquals("1.6.0", BuildConfig.VERSION_NAME)')
-    .replace('assertEquals(17, BuildConfig.VERSION_CODE)', 'assertEquals(14, BuildConfig.VERSION_CODE)')
-    .replace('inspect("1.1.0", "1.7.3", "2.0.0")', 'inspect("1.1.0", "1.6.1", "2.0.0")')
-    .replace('inspect("1.1.0", "1.5.3", "1.7.2")', 'inspect("1.1.0", "1.5.3", "1.6.0")')
+    .replace('assertEquals("1.8.0", BuildConfig.VERSION_NAME)', 'assertEquals("1.6.0", BuildConfig.VERSION_NAME)')
+    .replace('assertEquals(18, BuildConfig.VERSION_CODE)', 'assertEquals(14, BuildConfig.VERSION_CODE)')
+    .replace('inspect("1.1.0", "1.8.1", "2.0.0")', 'inspect("1.1.0", "1.6.1", "2.0.0")')
+    .replace('inspect("1.1.0", "1.5.3", "1.8.0")', 'inspect("1.1.0", "1.5.3", "1.6.0")')
   if (manifest.importFiles.includes(file)) source = source
     .replaceAll('src/shared/musicNotation/MusicStaffRenderer', 'src/renderer/src/components/MusicStaffRenderer')
     .replaceAll('src/shared/musicNotation/musicNotationFont', 'src/renderer/src/utils/musicNotationFont')
@@ -39,7 +39,7 @@ function normalize(file, source) {
 function frozenVersion(source) {
   const candidate = require('./android-release-candidate-version-contract.cjs')
   candidate.normalizeCandidateVersion(source)
-  return candidate.previousVersion
+  return candidate.beforeVersion.replace('versionCode=14\n','versionCode=16\n').replace('versionName=1.6.0\n','versionName=1.7.1\n')
 }
 const read = file => file === 'android/version.properties'
   ? clean(fs.readFileSync(path.join(root, file), 'utf8'))

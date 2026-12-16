@@ -11,24 +11,28 @@ export interface VisualFeedback {
   wrong: number | null
 }
 export const emptyFeedback: VisualFeedback = { current:new Set(),marks:new Map(),keys:new Set(),wrong:null }
-const colors = {left:'#83b4ed',right:'#70caba',unassigned:'#b4c1bd',current:'#f4c37a',correct:'#96efbf',missed:'#f89b9e'}
+const colors = {left:'#91aaff',right:'#60d9c3',unassigned:'#adcede',current:'#ffcf81',correct:'#92efac',missed:'#ff8e92'}
 const blackKey = (pitch:number) => [1,3,6,8,10].includes(pitch%12)
+const lowestKey=21 // A0
+const highestKey=108 // C8
 
-export function keyGeometry(low:number,high:number,width:number) {
-  const whites = Array.from({length:high-low+1},(_,i)=>i+low).filter(p=>!blackKey(p)).length
-  const unit = width/Math.max(1,whites)
-  let offset = 0
-  return Array.from({length:high-low+1},(_,i)=>{
-    const pitch = i+low
+// Stable physical landmarks across scores, hands and every practice mode.
+// Black keys straddle the join between two of the 52 white keys.
+function keyGeometry(width:number) {
+  const unit = width/52
+  let whiteIndex = 0
+  return Array.from({length:highestKey-lowestKey+1},(_,i)=>{
+    const pitch = i+lowestKey
     const black = blackKey(pitch)
     const w = black ? .58*unit : unit
-    const x = black ? Math.max(0,Math.min(width-w,offset-w/2)) : offset
-    if (!black) offset+=unit
+    const x = whiteIndex*unit-(black?w/2:0)
+    if (!black) whiteIndex++
     return {pitch,black,x,w}
   })
 }
 
-export function Waterfall({ notes, read, speed, isWait, hand }: {
+export function Waterfall({ score, notes, read, speed, isWait, hand }: {
+  score: Score
   notes: readonly Attack[]
   read: () => { position:number; feedback:VisualFeedback }
   speed:number; isWait:boolean
@@ -37,13 +41,10 @@ export function Waterfall({ notes, read, speed, isWait, hand }: {
   const {t}=useTranslation('scorePractice')
   const canvas=useRef<HTMLCanvasElement>(null)
   const index=useMemo(()=>new NoteWindow(notes,false),[notes])
-  const range=useMemo(()=>{
-    let first=108,last=21
-    for (const note of notes) if (note.pitch>=21&&note.pitch<=108) {first=Math.min(first,note.pitch);last=Math.max(last,note.pitch)}
-    if (last<first) return [21,108]
-    while (last-first<23&&(first>21||last<108)) {first=Math.max(21,first-1);last=Math.min(108,last+1)}
-    return [Math.max(21,Math.floor(first/12)*12),Math.min(108,Math.floor(last/12)*12+11)]
-  },[notes])
+  const bars=useMemo(()=>{
+    const clock=buildClock(score)
+    return score.measures.map(bar=>({start:clock.secondsAt(bar.start),label:bar.label}))
+  },[score])
   const props=useRef({read,speed,isWait,hand})
   props.current={read,speed,isWait,hand}
   useEffect(()=>{
@@ -51,27 +52,35 @@ export function Waterfall({ notes, read, speed, isWait, hand }: {
     const ctx=node?.getContext('2d',{alpha:false})
     if (!node || !ctx) return
     let frame=0,w=0,h=0,dpr=1
-    let geometry: ReturnType<typeof keyGeometry> = []
+    let geometry: ReturnType<typeof keyGeometry> = [], keyOrder:typeof geometry=[]
     let background:CanvasGradient
     let whiteKey:CanvasGradient
     let blackKeyFill:CanvasGradient
+    let horizon:CanvasGradient
+    let falloff:CanvasGradient
     let pianoHeight=0
-    const [low,high]=range
     const resize=new ResizeObserver(entries=>{
       const {width,height}=entries[0].contentRect
       dpr=Math.min(devicePixelRatio,2)
       w=width;h=height
       node.width=Math.ceil(w*dpr);node.height=Math.ceil(h*dpr)
-      pianoHeight=Math.max(32,Math.min(120,h*.21,w*.14))
+      pianoHeight=Math.max(32,Math.min(148,h*.205,w/52*5.6))
       const line=h-pianoHeight
       ctx.setTransform(dpr,0,0,dpr,0,0)
       background=ctx.createLinearGradient(0,0,0,line)
-      background.addColorStop(0,'#0e181e');background.addColorStop(1,'#1d3035')
+      background.addColorStop(0,'#0b121d');background.addColorStop(.68,'#111d2b');background.addColorStop(1,'#192c39')
+      horizon=ctx.createLinearGradient(0,line-40,0,line)
+      horizon.addColorStop(0,'#89e5db00');horizon.addColorStop(1,'#89e5db12')
+      falloff=ctx.createLinearGradient(0,0,0,Math.min(75,line*.17))
+      falloff.addColorStop(0,'#0b121dac');falloff.addColorStop(1,'#0b121d00')
       whiteKey=ctx.createLinearGradient(0,line,0,h)
-      whiteKey.addColorStop(0,'#d7dedc');whiteKey.addColorStop(.14,'#f3f2ea');whiteKey.addColorStop(1,'#e3e5dd')
-      blackKeyFill=ctx.createLinearGradient(0,line,0,line+pianoHeight*.61)
-      blackKeyFill.addColorStop(0,'#38464d');blackKeyFill.addColorStop(1,'#1a2329')
-      geometry=keyGeometry(low,high,w)
+      whiteKey.addColorStop(0,'#bbc6ce');whiteKey.addColorStop(.1,'#ebeff0');whiteKey.addColorStop(.84,'#fffdf7')
+      whiteKey.addColorStop(.955,'#f5f5f2');whiteKey.addColorStop(.97,'#bdc7cc');whiteKey.addColorStop(1,'#9fabb4')
+      blackKeyFill=ctx.createLinearGradient(0,line,0,line+pianoHeight*.62)
+      blackKeyFill.addColorStop(0,'#10141b');blackKeyFill.addColorStop(.84,'#202630')
+      blackKeyFill.addColorStop(.89,'#414853');blackKeyFill.addColorStop(.96,'#101621')
+      geometry=keyGeometry(w)
+      keyOrder=[...geometry.filter(k=>!k.black),...geometry.filter(k=>k.black)]
     })
     resize.observe(node)
     const draw=()=>{
@@ -85,62 +94,106 @@ export function Waterfall({ notes, read, speed, isWait, hand }: {
       const previewSeconds=Math.max(2.1,Math.min(4.4,line/125))
       const ahead=previewSeconds*(isWait?1:speed)
       const perSecond=line/ahead
-      const keys = geometry
       ctx.setTransform(dpr,0,0,dpr,0,0)
       ctx.fillStyle=background;ctx.fillRect(0,0,w,h)
-      for (const key of keys) if (!key.black) {
-        ctx.fillStyle=key.pitch%12===0?'#3e555b':'#25363c'
+      for (const key of geometry) if (!key.black) {
+        ctx.fillStyle=key.pitch%12===0?'#a1c7e421':'#a1c7e409'
         ctx.fillRect(key.x,0,1,line)
       }
+      // Use performed measure starts so repeats and changes of tempo stay aligned.
+      const last=floorIndex(bars,bar=>bar.start,position+ahead)
+      let lastY=-Infinity
+      for(let i=last;i>=0 && bars[i].start>position;i--){
+        const y=line-(bars[i].start-position)*perSecond
+        if (y-lastY<30 || line-y<12) continue
+        lastY=y
+        ctx.fillStyle='#afc4ed25';ctx.fillRect(0,y,w,1)
+        ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillStyle='#96aeca'
+        ctx.fillText(bars[i].label,9,y-6,35)
+      }
+      ctx.fillStyle=horizon;ctx.fillRect(0,line-40,w,40)
       const sounding=new Map<number,string>()
       for (const note of index.between(position-.30,position+ahead)) {
-        const key=keys[note.pitch-low]
+        const key=geometry[note.pitch-lowestKey]
         if (!key) continue
         const mark=feedback.current.has(note.id)?'current':feedback.marks.get(note.id)
         const color=mark?colors[mark]:colors[hand(note)]
         const bottom=Math.min(line, line-(note.onset-position)*perSecond)
         const top=Math.max(0,line-(note.release-position)*perSecond)
         if (top<bottom) {
-          const inset=Math.min(1.5,key.w/5)
-          ctx.fillStyle=color
-          const width=Math.max(1,key.w-2*inset),height=Math.max(2,bottom-top)
+          const inset=Math.min(4,key.w*.11)
+          const width=Math.max(1,key.w-2*inset),height=Math.max(2,bottom-top-1.5)
+          const x=key.x+inset
+          const radius=Math.min(6,width*.28,height/2)
           ctx.beginPath()
-          ctx.roundRect(key.x+inset,top,width,height,Math.min(3,width/2,height/2))
+          ctx.roundRect(x,top,width,height,radius)
+          ctx.fillStyle=color
           ctx.fill()
-          if (width>4&&height>5) {ctx.fillStyle='rgba(255,255,255,.21)';ctx.fillRect(key.x+inset+1,top+2,1,height-4)}
-          if (mark) {
-            ctx.strokeStyle='#0b111a';ctx.lineWidth=Math.min(2,key.w/4)
-            ctx.beginPath()
-            ctx.moveTo(key.x+inset,top+4);ctx.lineTo(key.x+key.w-inset,top+4)
-            if (mark==='missed') {ctx.moveTo(key.x+inset,top);ctx.lineTo(key.x+key.w-inset,top+9)}
+          if(width>5&&height>5){
+            ctx.lineWidth=1
+            ctx.strokeStyle=mark==='current'?'#fff6ce':'#ffffff44'
             ctx.stroke()
+            ctx.fillStyle='#ffffff50'
+            ctx.fillRect(x+radius,top+1,width-2*radius,1)
+            ctx.fillStyle='#15213e28'
+            ctx.fillRect(x+radius,bottom-4,width-2*radius,1.5)
+          }
+          if (mark==='missed'){
+            ctx.strokeStyle='#671421';ctx.lineWidth=2
+            ctx.beginPath();ctx.moveTo(x+1,top);ctx.lineTo(x+width-1,top+Math.min(height,10));ctx.stroke()
           }
         }
         if (note.onset<=position+1e-5 && (position<note.release || mark==='current')) sounding.set(note.pitch,color)
       }
-      ctx.fillStyle='#96c5b4';ctx.fillRect(0,line-2,w,2)
-      for (const key of [...keys.filter(k=>!k.black),...keys.filter(k=>k.black)]) {
-        const height=key.black?pianoHeight*.61:pianoHeight
-        ctx.fillStyle=feedback.wrong===key.pitch?colors.missed:feedback.keys.has(key.pitch)?colors.correct:
-          sounding.get(key.pitch)??(key.black?blackKeyFill:whiteKey)
-        ctx.fillRect(key.x,line,key.w-.6,height)
-        ctx.strokeStyle='#4b5150';ctx.strokeRect(key.x,line,key.w-.6,height)
-        if (!key.black && key.pitch%12===0 && key.w>=12) {
-          ctx.fillStyle='#343949';ctx.font='10px system-ui';ctx.textAlign='center'
-          ctx.fillText('C'+(key.pitch/12-1),key.x+key.w/2,h-7,key.w)
+      ctx.fillStyle=falloff;ctx.fillRect(0,0,w,line)
+      ctx.fillStyle='#91c6c9';ctx.fillRect(0,line-1.5,w,1.5)
+      ctx.fillStyle='#2c3542';ctx.fillRect(0,line,w,pianoHeight)
+      // Draw all ivory keys before the raised black keys. The glow stops at the strike line.
+      for (const key of keyOrder) {
+        const height=key.black?pianoHeight*.62:pianoHeight
+        const color=feedback.wrong===key.pitch?colors.missed:feedback.keys.has(key.pitch)?colors.correct:sounding.get(key.pitch)
+        const x=key.x+.55,width=key.w-1.1
+        const r=Math.min(key.black?2.6:3.5,width/3)
+        if(key.black){
+          ctx.fillStyle='#0a131e42'
+          ctx.beginPath();ctx.roundRect(x-1,line,width+2,height+2,[0,0,r,r]);ctx.fill()
+        }
+        ctx.fillStyle=color??(key.black?blackKeyFill:whiteKey)
+        ctx.beginPath();ctx.roundRect(x,line,width,height,[0,0,r,r]);ctx.fill()
+        if(color){
+          const mid=key.x+key.w/2
+          const glow=ctx.createRadialGradient(mid,line,0,mid,line,Math.min(55,key.w*1.7))
+          glow.addColorStop(0,color+'aa');glow.addColorStop(1,color+'00')
+          ctx.fillStyle=glow;ctx.fillRect(mid-55,line-55,110,55)
+          ctx.fillStyle='#ffffffd6';ctx.fillRect(x,line-2,width,2)
+          ctx.fillStyle='#14263a30';ctx.fillRect(x+r,line+height-5,width-2*r,2)
+        }
+        if (!key.black && (key.pitch%12===0 || key.pitch===lowestKey) && key.w>=12) {
+          ctx.fillStyle=key.pitch===60?'#163a45':'#596775'
+          ctx.font=(key.pitch===60?'650 ':'500 ')+Math.min(13,Math.max(10,key.w*.35))+'px system-ui'
+          ctx.textAlign='center'
+          const label=key.pitch===lowestKey?'A0':'C'+(key.pitch/12-1)
+          ctx.fillText(label,key.x+key.w/2,h-Math.max(8,pianoHeight*.11),key.w-2)
         }
       }
     }
     draw()
     return ()=>{cancelAnimationFrame(frame);resize.disconnect()}
-  },[index,range])
+  },[index,bars])
   return <canvas className="score-waterfall" ref={canvas} aria-label={t('waterfall')} />
 }
 
 type Renderer = import('opensheetmusicdisplay').OpenSheetMusicDisplay
 type GraphicNote = import('opensheetmusicdisplay').VexFlowGraphicalNote
 interface ScorePoint { x:number; y:number; offset:number; measure:number; pitch?:number; staff?:number }
-interface MeasureLayout { points: ScorePoint[]; top:number; bottom:number }
+interface MeasureLayout {
+  points: ScorePoint[]
+  anchors: ScorePoint[]
+  top:number
+  bottom:number
+  right:number
+  system: import('opensheetmusicdisplay').GraphicalMeasure['ParentMusicSystem']
+}
 const pitchOffsets:Record<string,number>={C:0,D:2,E:4,F:5,G:7,A:9,B:11}
 
 function staffNumbers(xml:string) {
@@ -173,9 +226,10 @@ export function StaffScore({ xml, score, position, navigation, notes, feedback, 
     return piano.length===2&&piano[1]===piano[0]+1?piano:[piano[0]??0]
   },[staff,score.tracks])
   const noteWindow=useMemo(()=>new NoteWindow(notes,false),[notes])
-  const performed=score.measures[Math.max(0,floorIndex(score.measures,m=>m.start,metrics.positionAt(position)))]
+  const scoreTime=metrics.positionAt(position)
+  const performed=score.measures[Math.max(0,floorIndex(score.measures,m=>m.start,scoreTime))]
   const measureIndex=performed?.written??0
-  const offset=metrics.positionAt(position)-(performed?.start??0)
+  const offset=scoreTime-(performed?.start??0)
   const offsetKey=(n:number)=>Math.round(n*10_000)
   useEffect(()=>{
     const mount=notation.current
@@ -210,11 +264,14 @@ export function StaffScore({ xml, score, position, navigation, notes, feedback, 
         const rows=instance.GraphicSheet.MeasureList.map((measures,index)=>{
           const points:ScorePoint[]=[]
           const anchors=new Map<number,{point:ScorePoint;pitched:boolean}>()
-          const lines=pianoStaffIndices.flatMap(staffIndex=>{
+          const pianoMeasures=pianoStaffIndices.flatMap(staffIndex=>{
             const measure=measures[staffIndex]
-            return measure&&!measure.IsExtraGraphicalMeasure?[measure.ParentStaffLine]:[]
+            return measure&&!measure.IsExtraGraphicalMeasure?[measure]:[]
           })
-          if(!lines.length)return undefined
+          if(!pianoMeasures.length)return undefined
+          const lines=pianoMeasures.map(measure=>measure.ParentStaffLine)
+          const {PositionAndShape:box,ParentMusicSystem:system}=pianoMeasures[0]
+          const right=(box.AbsolutePosition.x+box.BorderRight)*ratio
           const top=Math.min(...lines.map(line=>line.PositionAndShape.AbsolutePosition.y))*ratio
           const bottom=Math.max(...lines.map(line=>line.PositionAndShape.AbsolutePosition.y+line.StaffHeight))*ratio
           measures.forEach((measure,staffIndex)=>{
@@ -241,12 +298,15 @@ export function StaffScore({ xml, score, position, navigation, notes, feedback, 
                 if (head) found.set([index,identity.part,identity.staff,offsetKey(time),pitch].join(':'),head)
               }
             }
-            if (staffIndex===pianoStaffIndices.at(-1)&&!anchors.size) {
-              const {x,y}=measure.PositionAndShape.AbsolutePosition
-              anchors.set(0,{point:{x:x*ratio,y:y*ratio,offset:0,measure:index},pitched:false})
-            }
           })
-          return {top,bottom,points:[...Array.from(anchors.values(),anchor=>anchor.point),...points].sort((a,b)=>a.offset-b.offset)}
+          const timed=Array.from(anchors.values(),anchor=>anchor.point).sort((a,b)=>a.offset-b.offset)
+          const targets=[...timed,...points].sort((a,b)=>a.offset-b.offset)
+          if(!timed.length||timed[0].offset>0){
+            const start={x:box.AbsolutePosition.x*ratio,y:top,offset:0,measure:index}
+            if(!timed.length)targets.push(start)
+            timed.unshift(start)
+          }
+          return {top,bottom,right,system,anchors:timed,points:targets}
         })
         elementIndex.current=found
         previous.current=[]
@@ -264,11 +324,21 @@ export function StaffScore({ xml, score, position, navigation, notes, feedback, 
     return ()=>{clearTimeout(timer);resize.disconnect()}
   },[ready,staff,pianoStaffIndices])
   const layout=layouts[measureIndex]
-  const points=layout?.points.filter(i=>i.pitch===undefined)??[]
+  const points=layout?.anchors??[]
   const index=Math.max(0,floorIndex(points,p=>p.offset,offset))
-  const point=points[index], next=points[index+1]
-  const progress=point&&next?Math.max(0,Math.min(1,(offset-point.offset)/(next.offset-point.offset))):0
-  const cursorX=point&&next?point.x+(next.x-point.x)*progress:point?.x
+  const point=points[index]
+  let cursorX=point?.x
+  if (layout&&point&&performed) {
+    // Only connect adjacent written bars on this system. At repeats and
+    // system breaks finish at the barline, then jump on the performed beat.
+    const following=score.measures[performed.index+1]
+    const adjacent=following?.written===measureIndex+1?layouts[following.written]:undefined
+    const endX=adjacent&&adjacent.system===layout.system?adjacent.anchors[0].x:layout.right
+    const next=points[index+1]??{x:endX,offset:performed.end-performed.start}
+    const span=next.offset-point.offset
+    const progress=span>0?Math.max(0,Math.min(1,(offset-point.offset)/span)):0
+    cursorX=point.x+(next.x-point.x)*progress
+  }
   const lastNavigation=useRef<number>()
   useLayoutEffect(()=>{
     const host=scroller.current

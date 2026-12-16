@@ -182,7 +182,7 @@ test('E7', 'pause/resume and suspended transport locale identity remain stable',
   await click(h.renderer.root.findAllByProps({ className: 'outline-action' })[0]); assert.equal(h.interval.snapshot.status, 'SUSPENDED'); await roundTrip(h)
   await h.switchTo('en'); contains(h.getText(), 'Practice paused'); await click(h.renderer.root.findAllByProps({ className: 'outline-action' })[0]); assert.equal(question(h), q)
   await act(async () => h.runtime.midiInput.disconnect()); assert.equal(h.interval.snapshot.status, 'SUSPENDED'); await roundTrip(h)
-  await h.switchTo('en'); contains(h.getText(), 'MIDI disconnected'); assert.equal(h.renderer.root.findAllByProps({ className: 'outline-action' })[0].props.disabled, true)
+  await h.switchTo('en'); contains(h.getText(), 'MIDI disconnected'); contains(h.getText(), 'Connect MIDI device'); assert.equal(h.renderer.root.findAllByProps({ className: 'outline-action' })[0].props.disabled, true)
 }))
 test('E8', 'fixed progress uses settled success count and original denominator', async () => flow(async h => {
   await start(h); await correct(h); assert.equal(h.interval.snapshot.completedQuestions, 0); await release(h); await advance(h, 800)
@@ -281,11 +281,14 @@ test('E19', 'scope freeze preserves Preparation and all unrelated main declarati
   const preparationPath = 'prototype/android-tablet-v1/src/localization/intervalPreparationResources.ts'
   const preparationSnapshot = execFileSync('git', ['show', '1024a9f43b6e1a9401e2627eec98ca6e8d13d246:' + preparationPath], { cwd: root, encoding: 'utf8' }).replaceAll('\r\n', '\n')
   assert.equal(createHash('sha256').update(preparationSnapshot).digest('hex'), 'bbf7f79543c99097c3322f78b75cd4ee25e50e360efabbd79b3c56d8fa0986bb')
-  const assertPreparationFrozen = content => assert.equal(content, preparationSnapshot, 'Preparation resources must match the reviewed B4.3 checkpoint')
+  const reviewedPreparation = preparationSnapshot
+    .replace('覆盖 26 种向上音程，范围 F1 – G6；开始后将进入无底部导航的专注练习页。', '从给定的低音向上构造音程，涵盖 26 种音程，音域 F1 – G6。')
+    .replace('Practice 26 ascending interval types within F1 – G6. Start to enter focused practice without bottom navigation.', 'Build 26 ascending intervals from a given bass note within F1 – G6.')
+  const assertPreparationFrozen = content => assert.equal(content, reviewedPreparation, 'Only the two reviewed practice descriptions may differ from B4.3')
   assertPreparationFrozen(read(preparationPath))
   // In-memory mutations exercise the same guard without touching the product file.
-  assert.throws(() => assertPreparationFrozen(preparationSnapshot.replace('音程练习', '未授权修改')), { name: 'AssertionError' })
-  assert.throws(() => assertPreparationFrozen(preparationSnapshot + '\n// unauthorized content\n'), { name: 'AssertionError' })
+  assert.throws(() => assertPreparationFrozen(reviewedPreparation.replace('音程练习', '未授权修改')), { name: 'AssertionError' })
+  assert.throws(() => assertPreparationFrozen(reviewedPreparation + '\n// unauthorized content\n'), { name: 'AssertionError' })
   assertFrozenDiff(base, ['prototype/android-tablet-v1/src/localization/hubResources.ts', 'prototype/android-tablet-v1/src/localization/shellResources.ts', 'prototype/android-tablet-v1/src/localization/theoryQueryResources.ts', 'prototype/android-tablet-v1/src/localization/theoryQueryPresentation.ts', 'prototype/android-tablet-v1/src/practiceKeepAwake.ts'])
 })
 test('E20', 'resource semantics/placeholders/plural parity and explicit English exist without fallback', () => {

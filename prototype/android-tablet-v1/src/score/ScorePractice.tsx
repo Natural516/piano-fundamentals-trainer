@@ -1,19 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
+import { ScoreShelf } from './ScoreShelf'
+import { PdfReader } from './PdfReader'
 import { useTranslation } from 'react-i18next'
 import { scoreLibrary, type Work } from './library'
-import { defaultPianoVolume, PianoAudio, pianoAudioPreferences, soundbank, type BankState } from './soundbank'
+import { defaultPianoVolume, PianoAudio, audioFocus } from './soundbank'
+import { pianoAudioPreferences } from './audioPreferences'
 import { Transport, type Hand, type Mode } from './transport'
 import { StaffScore, Waterfall } from './visuals'
 import { ScoreCoach, type FollowSettings } from './coach'
 import { sourceKey, type AssignedHand, type Assignments } from './follow'
 import type { AndroidSightReadingRuntime } from '../sightReadingIntegration'
-import { ScoreDialog, ScoreHeader } from './chrome'
+import { ScoreDialog, ScoreHeader, ScoreIcon } from './chrome'
+import { buildClock, floorIndex } from './model'
 import './score.css'
 
 type Document = Awaited<ReturnType<typeof scoreLibrary.load>>
 type ScoreSettings = FollowSettings & { view:'sheets'|'waterfall'; volume:number }
-const missingBank: BankState = { installed:false }
 const errorCode = (error:unknown, fallback='storage') => error instanceof Error ? error.message || fallback : fallback
 const timeLabel = (seconds:number) => Math.floor(seconds/60) + ':' + String(Math.floor(seconds%60)).padStart(2,'0')
 const clamp = (value:number,min:number,max:number) => Math.max(min,Math.min(max,value))
@@ -46,7 +49,7 @@ function Slider({label,value,min,max,step,change,display}:{
   label:string;value:number;min:number;max:number;step:number;change:(value:number)=>void;display?:string
 }) {
   return <label className="score-slider"><span>{label}</span>
-    <input type="range" min={min} max={max} step={step} value={value} onChange={e=>change(e.currentTarget.valueAsNumber)} />
+    <input type="range" min={min} max={max} step={step} value={value} style={{backgroundSize:(value-min)/(max-min)*100+'% 3px'}} onChange={e=>change(e.currentTarget.valueAsNumber)} />
     <output>{display??String(value)}</output>
   </label>
 }
@@ -56,14 +59,15 @@ function useScoreError() {
   return (code:string) => t(`errors.${code}`,{defaultValue:t('errors.storage')})
 }
 
-function Player({work,document,bank,onClose,onBank,midi,onMidiSetup,suspended,inputSound}: {
-  work:Work;document:Document;bank:BankState;onClose:()=>void;onBank?:()=>void;
+function Player({work,document,onClose,midi,onMidiSetup,suspended,inputSound}: {
+  work:Work;document:Document;onClose:()=>void;
   midi?:AndroidSightReadingRuntime;onMidiSetup?:()=>void;suspended:boolean;inputSound:boolean
 }) {
   const {t}=useTranslation('scorePractice')
   const errorText=useScoreError()
-  const audio=useMemo(()=>new PianoAudio(bank),[bank])
+  const audio=useMemo(()=>new PianoAudio(),[])
   const transport=useMemo(()=>new Transport(document.score,audio),[document,audio])
+  const clock=useMemo(()=>buildClock(document.score),[document.score])
   const coach=useMemo(()=>new ScoreCoach(transport,audio,midi),[transport,audio,midi])
   const sources=useMemo(()=>[...new Map(transport.attacks.map(n=>[sourceKey(n),n]))],[transport])
   const [,redraw]=useState(0)
@@ -112,7 +116,7 @@ function Player({work,document,bank,onClose,onBank,midi,onMidiSetup,suspended,in
     }
     frame=requestAnimationFrame(draw)
     const pause=()=>{startEpoch.current++;setBusy(false);coach.disengage();transport.pause();persist()}
-    const listener=soundbank.addListener('focusLost',pause)
+    const listener=audioFocus.addListener('focusLost',pause)
     const save=()=>{if (window.document.hidden)pause()}
     window.document.addEventListener('visibilitychange',save)
     const interval=setInterval(()=>{if(transport.running)persist()},5000)
@@ -160,7 +164,6 @@ function Player({work,document,bank,onClose,onBank,midi,onMidiSetup,suspended,in
     if (transport.running||coach.waiting) {coach.disengage();transport.pause();persist();return}
     const options=practiceOptions(settings)
     const usesPiano=settings.mode==='playback'||inputSound||settings.hand!=='both'&&settings.accompaniment
-    if (usesPiano&&!audio.ready) {setError('bankMissing');return}
     if (settings.mode!=='playback'&&!coach.midiReady) {setError('connect');return}
     if (settings.mode!=='playback'&&!coach.canJudge(options)) {setError('noHands');return}
     setBusy(true);setError('')
@@ -191,30 +194,46 @@ function Player({work,document,bank,onClose,onBank,midi,onMidiSetup,suspended,in
   const stop=()=>{startEpoch.current++;setBusy(false);coach.disengage();transport.stop();coach.configure(practiceOptions(settings));setSheetNavigation(value=>value+1);initial.current=true;persist()}
   const controlsTitle=controls==='speed'?t('speed'):controls==='loop'?t('loop'):controls==='title'?work.title:t('options')
   const modeOptions=(['playback','wait','performance'] as const)
-  return <section className="score-player">
+  const {measures,tempos}=document.score
+  const at=clock.positionAt(position)
+  const bar=measures[Math.max(0,floorIndex(measures,m=>m.start,at))]
+  const tempo=tempos[Math.max(0,floorIndex(tempos,p=>p.at,at))]
+  const ratio=clamp((position-settings.start)/(settings.end-settings.start || 1),0,1)
+  const active=running||coach.waiting
+  const playLabel=t(active?'pause':position>settings.start?'resume':'play')
+  const modeSwitch=<div className="score-mode-switch" role="group" aria-label={t('mode')}>
+    {modeOptions.map(mode=><button key={mode} aria-pressed={mode===settings.mode} onClick={()=>{
+      if(mode===settings.mode)return
+      change({mode},true);setError('');initial.current=true
+    }}>{t(mode)}</button>)}
+  </div>
+  return <section className="score-player" data-view={settings.view}>
     <ScoreHeader title={work.title} back={t('library')} onBack={onClose}
-      onTitle={()=>setControls('title')} detail={<>{work.format.toUpperCase()} · {timeLabel(transport.seconds)}</>}>
-      {settings.mode!=='playback'&&onMidiSetup&&<button className="score-connection" onClick={onMidiSetup}>
-        <i data-connected={coach.midiReady}/>{t(coach.midiReady?'midiConnected':'midiSetup')}</button>}
+      center={modeSwitch} onTitle={()=>setControls('title')} detail={<>
+        {bar&&<span className="score-measure">{t('bar',{number:bar.label})}</span>}
+        <span className="score-judgement" role="status">
+          {counting?t('counting'):coach.feedback&&<span className="score-feedback" data-result={coach.feedback.key}>
+            {t(coach.feedback.key,{pitch:coach.feedback.pitch})}
+          </span>}
+        </span>
+      </>}>
+      {settings.mode!=='playback'&&onMidiSetup&&<button className="score-connection" onClick={onMidiSetup}
+        aria-label={t(coach.midiReady?'midiConnected':'midiSetup')} title={t(coach.midiReady?'midiConnected':'midiSetup')}>
+        <i data-connected={coach.midiReady}/><span>{t(coach.midiReady?'midiConnected':'midiSetup')}</span><b aria-hidden="true">MIDI</b></button>}
       {document.xml&&<div className="score-segments" role="group" aria-label={t('displaySettings')}>
-        <button aria-pressed={settings.view==='sheets'} onClick={()=>change({view:'sheets'})}>{t('sheet')}</button>
-        <button aria-pressed={settings.view==='waterfall'} onClick={()=>change({view:'waterfall'})}>{t('waterfall')}</button>
+        <button aria-pressed={settings.view==='sheets'} aria-label={t('sheet')} title={t('sheet')} onClick={()=>change({view:'sheets'})}><ScoreIcon name="score"/><span>{t('sheet')}</span></button>
+        <button aria-pressed={settings.view==='waterfall'} aria-label={t('waterfall')} title={t('waterfall')} onClick={()=>change({view:'waterfall'})}><ScoreIcon name="waterfall"/><span>{t('waterfall')}</span></button>
       </div>}
       <button className="score-icon" aria-label={t('options')} title={t('options')} onClick={()=>setControls('options')}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="19" cy="12" r="1.75"/>
-        </svg>
+        <ScoreIcon name="options"/>
       </button>
     </ScoreHeader>
     <div className="score-stage" data-view={settings.view} data-waiting={coach.waiting}>
       {settings.view==='sheets'&&document.xml?
         <StaffScore xml={document.xml} score={document.score} notes={transport.attacks} seek={seek} position={position} navigation={sheetNavigation} feedback={coach.view()}/>:
-        <Waterfall notes={transport.attacks} read={read} speed={settings.speed} isWait={settings.mode==='wait'} hand={n=>coach.hand(n)} />}
+        <Waterfall notes={transport.attacks} score={document.score} read={read} speed={settings.speed} isWait={settings.mode==='wait'} hand={n=>coach.hand(n)} />}
       <div className="score-stage-feedback" aria-live="polite">
-        {counting?<span role="status">{t('counting')}</span>:null}
-        {coach.feedback?<span className="score-feedback" data-result={coach.feedback.key} role="status">{t(coach.feedback.key,{pitch:coach.feedback.pitch})}</span>:null}
         {error?<div className="score-player-message" role="alert"><span>{error==='connect'||error==='noHands'?t(error):errorText(error)}</span>
-          {error==='bankMissing'&&onBank&&<button onClick={onBank}>{t('openPianoSounds')}</button>}
           {error==='noHands'&&sources.length>1&&<button onClick={()=>setControls('options')}>{t('assignments')}</button>}
           <button aria-label={t('close')} onClick={()=>setError('')}>×</button></div>:null}
       </div>
@@ -249,161 +268,140 @@ function Player({work,document,bank,onClose,onBank,midi,onMidiSetup,suspended,in
       </div>
     </ScoreDialog>}
     <footer className="score-transport">
-      <div className="score-practice-controls">
-        <div className="score-segments score-mode-switch" role="group" aria-label={t('mode')}>
-          {modeOptions.map(mode=><button key={mode} aria-pressed={mode===settings.mode} onClick={()=>{
-            if(mode===settings.mode)return
-            change({mode},true);setError('');initial.current=true
-          }}>{t(mode)}</button>)}
-        </div>
-        <div className="score-context-controls">
-          {settings.mode!=='playback'&&<><select aria-label={t('hand')} value={settings.hand} onChange={e=>change({hand:e.target.value as Hand},true)}>
-            {(['both','left','right'] as const).map(hand=><option key={hand} value={hand}>{t(hand)}</option>)}
-          </select>
-          {settings.hand!=='both'&&<button aria-pressed={settings.accompaniment} onClick={()=>change({accompaniment:!settings.accompaniment},true)}>{t('accompaniment')}</button>}</>}
-        </div>
-      </div>
       <label className="score-scrubber">
         <span>{timeLabel(position)}</span>
-        <input type="range" aria-label={t('position')} min={settings.start} max={settings.end} step={.01} value={Math.min(settings.end,Math.max(settings.start, position))} onChange={event=>seek(event.currentTarget.valueAsNumber)}/>
+        <input type="range" aria-label={t('position')} min={settings.start} max={settings.end} step={.01}
+          style={{backgroundSize:ratio*100+'% 3px'}} value={clamp(position,settings.start,settings.end)}
+          onChange={event=>seek(event.currentTarget.valueAsNumber)}/>
         <span>{timeLabel(transport.seconds)}</span>
       </label>
       <div className="score-transport-row">
-        <div className="score-actions">
-          <button className="score-icon" onClick={()=>seek(transport.position-5)} aria-label={t('rewind')}>↶</button>
-          <button disabled={busy} className="score-primary score-play" onClick={()=>void toggle()}>
-            <span aria-hidden="true">{running||coach.waiting?'Ⅱ':'▶'}</span>{t(running||coach.waiting?'pause':position>settings.start?'resume':'play')}
+        <div className="score-playback">
+          <button className="score-icon" onClick={()=>seek(transport.position-5)} aria-label={t('rewind')} title={t('rewind')}><ScoreIcon name="rewind"/></button>
+          <button disabled={busy} className="score-primary score-play" onClick={()=>void toggle()} aria-label={playLabel} title={playLabel}>
+            <ScoreIcon name={active?'pause':'play'}/><span className="score-sr">{playLabel}</span>
           </button>
-          <button className="score-icon" onClick={stop} aria-label={t('stop')}>■</button>
-          <button className="score-icon" onClick={()=>seek(transport.position+5)} aria-label={t('forward')}>↷</button>
+          <button className="score-icon score-stop" onClick={stop} aria-label={t('stop')} title={t('stop')}><ScoreIcon name="stop"/></button>
+          <button className="score-icon" onClick={()=>seek(transport.position+5)} aria-label={t('forward')} title={t('forward')}><ScoreIcon name="forward"/></button>
+          {settings.mode==='wait'&&<button className="score-icon score-skip" aria-label={t('skip')} title={t('skip')} disabled={!coach.waiting} onClick={()=>coach.skip()}><ScoreIcon name="skip"/></button>}
         </div>
-        <div className="score-actions score-transport-tools">
-          <button onClick={()=>setControls('speed')} aria-label={t('speed')}>{Math.round(settings.speed*100)}%</button>
-          <button onClick={()=>setControls('loop')} aria-pressed={settings.loop}>{t('loop')}</button>
-          <button className="score-metronome" aria-pressed={settings.metronome} onClick={()=>change({metronome:!settings.metronome},true)}>{t('metronome')}</button>
-          {settings.mode==='wait'&&<button disabled={!coach.waiting} onClick={()=>coach.skip()}>{t('skip')}</button>}
+        <div className="score-context-controls">
+          {settings.mode==='playback'?<div className="score-meter">
+            <span><ScoreIcon name="metronome"/>{Math.round(60e6*settings.speed/tempo.microseconds)} BPM</span>
+            {bar&&<span>{bar.beats}/{bar.beatType}</span>}
+          </div>:<>
+            <label className="score-hand">
+              <ScoreIcon name="keys"/>
+              <select aria-label={t('hand')} value={settings.hand} onChange={e=>change({hand:e.target.value as Hand},true)}>
+                {(['both','left','right'] as const).map(hand=><option key={hand} value={hand}>{t(hand)}</option>)}
+              </select>
+              <ScoreIcon name="down"/>
+            </label>
+            {settings.hand!=='both'&&<button aria-pressed={settings.accompaniment} aria-label={t('accompaniment')} title={t('accompaniment')}
+              onClick={()=>change({accompaniment:!settings.accompaniment},true)}>
+              <ScoreIcon name={settings.accompaniment?'sound':'muted'}/><span>{t('accompaniment')}</span>
+            </button>}
+          </>}
+        </div>
+        <div className="score-transport-tools">
+          <button onClick={()=>setControls('speed')} aria-label={t('speed')} title={t('speed')}><ScoreIcon name="tempo"/>{Math.round(settings.speed*100)}%</button>
+          <button onClick={()=>setControls('loop')} aria-label={t('loop')} title={t('loop')} aria-pressed={settings.loop}><ScoreIcon name="loop"/><span>{t('loop')}</span></button>
+          <button className="score-metronome" aria-label={t('metronome')} title={t('metronome')} aria-pressed={settings.metronome}
+            onClick={()=>change({metronome:!settings.metronome},true)}><ScoreIcon name="metronome"/><span>{t('metronome')}</span></button>
         </div>
       </div>
     </footer>
   </section>
 }
 
-export function ScorePractice({onBack,midi,onMidiSetup,onPianoSounds,suspended=false}: {
-  onBack:()=>void;midi?:AndroidSightReadingRuntime;onMidiSetup?:()=>void;onPianoSounds?:()=>void;suspended?:boolean
+async function returnToLandscape() {
+  if(!Capacitor.isNativePlatform())return
+  await scoreLibrary.setLibraryBrowsing(false)
+  if(innerWidth>=innerHeight)return
+  // Keep the library on screen during the native transition. In split screen
+  // Android may decline an orientation request, so never trap the user here.
+  await new Promise<void>(resolve=>{
+    const finish=()=>{window.removeEventListener('resize',changed);clearTimeout(timeout);resolve()}
+    const changed=()=>{if(innerWidth>=innerHeight)finish()}
+    const timeout=window.setTimeout(finish,800)
+    window.addEventListener('resize',changed)
+  })
+}
+
+// The library and its PDF reader share a single orientation lifetime.
+// Changing books must never relock the Activity, even for one frame.
+function useLibraryOrientation(browsing:boolean) {
+  const [unavailable,setUnavailable]=useState(false)
+  const leaving=useRef(false)
+  useLayoutEffect(()=>{
+    if(!browsing)return
+    let active=true
+    leaving.current=false
+    const request=(enabled:boolean)=>{
+      if(Capacitor.isNativePlatform())void scoreLibrary.setLibraryBrowsing(enabled).catch(()=>{
+        if(active&&enabled)setUnavailable(true)
+      })
+    }
+    const hide=()=>request(false)
+    const resume=()=>{if(!leaving.current)request(true)}
+    document.documentElement.classList.add('score-browsing')
+    window.addEventListener('pagehide',hide)
+    window.addEventListener('pageshow',resume)
+    resume()
+    return ()=>{
+      active=false
+      window.removeEventListener('pagehide',hide)
+      window.removeEventListener('pageshow',resume)
+      document.documentElement.classList.remove('score-browsing')
+      hide()
+    }
+  },[browsing])
+  const leave=useCallback(async (next:()=>void)=>{
+    if(leaving.current)return
+    leaving.current=true
+    // Cleanup also releases the orientation if the bridge was temporarily busy.
+    await returnToLandscape().catch(()=>undefined)
+    next()
+  },[])
+  return {unavailable,leave}
+}
+
+export function ScorePractice({onBack,midi,onMidiSetup,suspended=false}: {
+  onBack:()=>void;midi?:AndroidSightReadingRuntime;onMidiSetup?:()=>void;suspended?:boolean
 }) {
-  const {t}=useTranslation('scorePractice')
-  const message=useScoreError()
-  const [works,setWorks]=useState<Work[]>([])
   const [selected,setSelected]=useState<{work:Work;document:Document}|null>(null)
-  const [bank,setBank]=useState<BankState>(missingBank)
-  const [inputSound,setInputSound]=useState(false)
-  const [busy,setBusy]=useState(false)
-  const [filter,setFilter]=useState('')
-  const [sort,setSort]=useState('recent')
-  const [notice,setNotice]=useState('')
-  const [errors,setErrors]=useState<{ filename:string;error:string }[]>([])
-  const [confirm,setConfirm]=useState<{mode:'rename'|'remove';work:Work}|null>(null)
-  const [name,setName]=useState('')
-  const [actions,setActions]=useState<Work|null>(null)
   const native=Capacitor.isNativePlatform()
-  const refresh=async()=>setWorks(await scoreLibrary.list())
-  useEffect(()=>{
-    if (!native) return
-    void refresh().catch(error=>setErrors([{filename:'',error:errorCode(error)}]))
-  },[native])
+  const [paper,setPaper]=useState<Work|null>(null)
+  const {unavailable,leave}=useLibraryOrientation(!suspended&&!selected)
+  const exitShelf=useCallback(()=>{void leave(onBack)},[leave,onBack])
+  const [inputSound,setInputSound]=useState(false)
   useEffect(()=>{
     if (!native||suspended) return
     let current=true
-    void soundbank.status().then(next=>{if (current)setBank(prior=>JSON.stringify(prior)===JSON.stringify(next)?prior:next)})
-      .catch(error=>{if (current)setErrors([{filename:'',error:errorCode(error)}])})
     void pianoAudioPreferences.readMidiSound().then(next=>{if (current)setInputSound(next)}).catch(()=>undefined)
     return ()=>{current=false}
   },[native,suspended])
-  async function operation(run:()=>Promise<unknown>) {
-    setBusy(true);setErrors([]);setNotice('')
-    try {await run()} catch(error) {setErrors([{filename:'',error:errorCode(error)}])}
-    finally {setBusy(false)}
+  async function openWork(work:Work){
+    const document=work.format==='pdf'?null:await scoreLibrary.load(work)
+    await scoreLibrary.update(work.id,{opened:true})
+    if(document)await leave(()=>setSelected({work,document}))
+    else setPaper(work)
   }
-  const importFiles=()=>void operation(async()=>{
-    const results=await scoreLibrary.import((done,total)=>setNotice(t('importing',{done,total})))
-    if (results.length) setNotice(t('imported',{count:results.filter(item=>item.work).length}))
-    setErrors(results.flatMap(item=>item.error?[{filename:item.filename,error:item.error}]:[]))
-    await refresh()
-    // A single successful import has an unambiguous next step. A batch or a
-    // partial failure stays in the library so each result remains available.
-    if (results.length===1&&results[0].work) {
-      const work=results[0].work
-      setSelected({work,document:await scoreLibrary.load(work)})
-    }
-  })
-  const closeScore=()=>{setSelected(null);void refresh().catch(()=>undefined)}
   useEffect(()=>{
-    if (suspended) return
+    if(suspended||paper)return
     const back=()=>{
       const dialog=window.document.querySelector<HTMLDialogElement>('.score-dialog[open]')
       if(dialog) dialog.dispatchEvent(new Event('cancel',{cancelable:true}))
-      else if(selected) closeScore()
-      else if(!busy) onBack()
+      else if(selected)setSelected(null)
+      else if(!window.document.querySelector('.book-room[aria-busy=true]'))exitShelf()
     }
     window.addEventListener('score-request-back',back)
     return ()=>window.removeEventListener('score-request-back',back)
-  },[selected,suspended,onBack,busy])
-  if (selected) return <Player key={selected.work.id} {...selected} bank={bank} midi={midi} onMidiSetup={onMidiSetup}
-    onClose={closeScore} onBank={onPianoSounds} suspended={suspended} inputSound={inputSound}/>
-  const filtered=works.filter(w=>(w.title+' '+w.composer+' '+w.filename).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
-    .sort((a,b)=>sort==='name'?a.title.localeCompare(b.title):sort==='duration'?a.seconds-b.seconds:b.importedAt-a.importedAt)
-  return <section className="score-page">
-    <ScoreHeader title={t('library')} back={t('back')} onBack={onBack}>
-      <button className="score-primary" onClick={importFiles} disabled={!native||busy}><span aria-hidden="true">＋</span> {t('import')}</button>
-    </ScoreHeader>
-    <main className="score-panel score-library">
-      <section className="score-library-lead">
-        <p>{t('description')}</p>
-      </section>
-      {!native?<p>{t('unsupported')}</p>:null}
-      <div className="score-library-tools">
-        <h3>{t('scores')}</h3>
-        <input aria-label={t('search')} value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t('search')}/>
-        <select aria-label={t('recent')} value={sort} onChange={e=>setSort(e.target.value)}>
-          <option value="recent">{t('recent')}</option><option value="name">{t('alphabetical')}</option><option value="duration">{t('duration')}</option>
-        </select>
-      </div>
-      {notice||busy?<p className="score-notice" role="status">{notice||t('loading')}</p>:null}
-      {errors.map((e,i)=><p className="score-error" role="alert" key={i}>{e.filename?e.filename+' · ':''}{message(e.error)}</p>)}
-      {confirm?<ScoreDialog title={t(confirm.mode)} closeLabel={t('close')} onClose={()=>setConfirm(null)}>
-        {confirm.mode==='remove'?<p>{t('removeConfirm',{title:confirm.work.title})}</p>:
-          <input aria-label={t('rename')} autoFocus maxLength={200} value={name} onChange={e=>setName(e.target.value)}/>}
-        <div className="score-actions">
-        <button onClick={()=>setConfirm(null)}>{t('cancel')}</button>
-        <button className={confirm.mode==='remove'?'score-danger':'score-primary'} disabled={confirm.mode==='rename'&&!name.trim()} onClick={()=>{const {mode,work}=confirm;setConfirm(null);void operation(async()=>{
-          if(mode==='remove')await scoreLibrary.remove(work.id)
-          else await scoreLibrary.update(work.id,{title:name.trim()})
-          await refresh()
-        })}}>{t(confirm.mode==='remove'?'remove':'save')}</button>
-        </div>
-      </ScoreDialog>:null}
-      {actions&&<ScoreDialog title={actions.title} closeLabel={t('close')} onClose={()=>setActions(null)}>
-        <div className="score-action-menu">
-          <button onClick={()=>{setName(actions.title);setConfirm({mode:'rename',work:actions});setActions(null)}}>{t('rename')}</button>
-          <button onClick={()=>{void operation(()=>scoreLibrary.exportOriginal(actions.id));setActions(null)}}>{t('export')}</button>
-          <button className="score-danger" onClick={()=>{setConfirm({mode:'remove',work:actions});setActions(null)}}>{t('remove')}</button>
-        </div>
-      </ScoreDialog>}
-      {!filtered.length?<section className="score-empty">
-        <span className="score-bank-mark" aria-hidden="true">♪</span>
-        <h3>{t(works.length?'noMatches':'emptyTitle')}</h3>
-        {!works.length&&<><p>{t('importHint')}</p><button className="score-primary" onClick={importFiles} disabled={!native||busy}>{t('import')}</button></>}
-      </section>:<ul className="score-list">{filtered.map(work=><li key={work.id}>
-        <button className="score-work" disabled={busy} onClick={()=>void operation(async()=>setSelected({work,document:await scoreLibrary.load(work)}))}>
-          <span className="score-file-mark" data-format={work.format} aria-hidden="true">♫</span>
-          <span className="score-work-title"><strong>{work.title}</strong>
-            {work.composer&&<small>{work.composer}</small>}</span>
-          <span className="score-file-meta"><span>{work.format.toUpperCase()}</span><span>{timeLabel(work.seconds)}</span></span>
-          {work.position?<small className="score-work-position">{t('position')} {timeLabel(work.position)}</small>:null}
-          <span className="score-work-arrow" aria-hidden="true">›</span>
-        </button>
-        <button className="score-icon score-work-more" disabled={busy} aria-label={t('manageScore')+' · '+work.title} onClick={()=>setActions(work)}>···</button>
-      </li>)}</ul>}
-    </main>
-  </section>
+  },[selected,suspended,exitShelf,paper])
+  return <>
+    <ScoreShelf visible={!paper&&!selected} rotationUnavailable={unavailable} onBack={exitShelf} onOpen={openWork}/>
+    {paper&&<PdfReader key={paper.id} work={paper} suspended={suspended} onClose={()=>setPaper(null)}/>}
+    {selected&&<Player key={selected.work.id} {...selected} midi={midi} onMidiSetup={onMidiSetup}
+      onClose={()=>setSelected(null)} suspended={suspended} inputSound={inputSound}/>}
+  </>
 }

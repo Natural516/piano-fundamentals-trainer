@@ -36,9 +36,10 @@ export function usePracticeEarlyExit(controls: ExitControls): { request: () => v
   return { request, cancel }
 }
 
-export function PracticeEarlyExitDialog({ moduleTitle, completed, total, icon, onCancel, onSave, onDiscard }: {
+export function PracticeEarlyExitDialog({ moduleTitle, completed, total, canSave = true, icon, onCancel, onSave, onDiscard }: {
   moduleTitle: string
   completed: number
+  canSave?: boolean
   total: number | 'endless'
   icon: ReactNode
   onCancel: () => void
@@ -72,7 +73,7 @@ export function PracticeEarlyExitDialog({ moduleTitle, completed, total, icon, o
         <div>
           <span className="eyebrow">{moduleTitle}</span>
           <h1 id="practice-early-exit-title">{t(saveChoice ? 'saveTitle' : 'endTitle')}</h1>
-          <p>{total === 'endless' ? t('progressEndless', { completed }) : t('progressFixed', { completed, total })}<br />{t(saveChoice ? 'saveHelp' : 'endHelp')}</p>
+          <p>{total === 'endless' ? t('progressEndless', { completed }) : t('progressFixed', { completed, total })}<br />{t(!canSave ? 'noRecord' : saveChoice ? 'saveHelp' : 'endHelp')}</p>
         </div>
         <div className="early-end-dialog__actions">
           {saveChoice ? <>
@@ -80,7 +81,7 @@ export function PracticeEarlyExitDialog({ moduleTitle, completed, total, icon, o
             <button className="secondary-action" type="button" onClick={() => finish(onDiscard)}>{t('discardEnd')}</button>
           </> : <>
             <button className="secondary-action" type="button" onClick={cancel}>{t('continuePractice')}</button>
-            <button className="primary-action" type="button" onClick={() => setStage('save-choice')}>{t('end')}</button>
+            <button className="primary-action" type="button" onClick={() => canSave ? setStage('save-choice') : finish(onDiscard)}>{t('end')}</button>
           </>}
         </div>
       </section>

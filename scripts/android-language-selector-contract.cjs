@@ -121,7 +121,7 @@ function assertB6ScopeFrozen() {
   execFileSync('git', ['diff', '--exit-code', base, '--', 'android', 'prototype', 'src', 'theme-api', 'theme-packages', 'capacitor.config.ts', 'package-lock.json', ...cleanup.allowedPaths.map(file => ':(exclude)' + file), ':(exclude)' + candidate.VERSION_PATH, ...analysisFiles.map(file => ':(exclude)' + file), ...analysis.additionPaths.map(file => ':(exclude)' + file),
     ':(exclude)' + selectorPath, ':(exclude)' + resourcesPath, ':(exclude)' + stylesPath, ...exitPaths.map(file => ':(exclude)' + file), ...englishPaths.map(file => ':(exclude)' + file), ...exit.reviewedAdditionPaths.map(file => ':(exclude)' + file), ...score.exclusions], { cwd: root })
   const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '--', 'android', 'prototype', 'src', 'theme-api', 'theme-packages'], { cwd: root, encoding: 'utf8' }).trim()
-  const reviewedAdditions = new Set([...exit.reviewedAdditionPaths, ...analysis.additionPaths, ...Object.values(cleanup.migrations), ...Object.keys(score.nativeAdditions), ...score.webAdditions])
+  const reviewedAdditions = new Set([...exit.reviewedAdditionPaths, ...analysis.additionPaths, ...Object.values(cleanup.migrations), ...Object.keys(score.nativeAdditions), ...score.webAdditions, ...score.assets])
   assert.deepEqual(untracked.split('\n').filter(Boolean).filter(file => !reviewedAdditions.has(file)), [], 'no unreviewed product source/resource additions')
 }
 module.exports = { base, root, selectorPath, resourcesPath, stylesPath, read, assertB6PresentationOnly, restoreLegacySelector, assertB6ScopeFrozen, stripClickChoiceCss }

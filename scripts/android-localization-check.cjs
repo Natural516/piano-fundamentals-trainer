@@ -195,7 +195,11 @@ test('LOC15', 'all migrated resource namespaces have identical nonempty key shap
   const chineseScoreKeys = zh.filter(([key]) => key.startsWith('scorePractice.'))
   const englishScoreKeys = en.filter(([key]) => key.startsWith('scorePractice.'))
   assert.ok(chineseScoreKeys.length > 0)
-  assert.equal(zh.length - chineseScoreKeys.length, 150 + 58 + 121 + 19 + 112 + 107 + 148 + 148 - 3 + 11 + 2 + 30)
+  const uiKeys = ['midi.connectMidi', 'practiceExit.noRecord']
+  for (const key of uiKeys) assert.ok(keys(zh).includes(key))
+  const removedSettingsKeys = ['noExternalThemes', 'importTheme']
+  for (const locale of ['zh-CN', 'en']) for (const key of removedSettingsKeys) assert.equal(Object.hasOwn(localizationResources[locale].settings, key), false)
+  assert.equal(zh.length - chineseScoreKeys.length, 150 + 58 + 121 + 19 + 112 + 107 + 148 + 148 - 3 + 11 + 2 + 30 + uiKeys.length - removedSettingsKeys.length)
   for (const locale of ['zh-CN', 'en']) for (const key of ['system', 'chinese', 'english']) assert.equal(Object.hasOwn(localizationResources[locale].settings, key), false)
   assert.equal(en.length - englishScoreKeys.length, zh.length - chineseScoreKeys.length + 33)
   for (const [, value] of [...zh, ...en]) assert.ok(value.trim())

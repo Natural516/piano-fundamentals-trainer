@@ -16,9 +16,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ExternalUrlPlugin.class);
         registerPlugin(PracticeKeepAwakePlugin.class);
         registerPlugin(ThemePackagePlugin.class);
-        if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.endsWith(".qa")) {
+        if ((!BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.equals("com.pianofundamentals.trainer"))
+                || (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID.equals("com.pianofundamentals.trainer.qa"))) {
             registerPlugin(ScoreLibraryPlugin.class);
-            registerPlugin(ScoreSoundbankPlugin.class);
+            registerPlugin(ScoreAudioFocusPlugin.class);
         }
         super.onCreate(savedInstanceState);
         applyImmersiveWindowPolicy();

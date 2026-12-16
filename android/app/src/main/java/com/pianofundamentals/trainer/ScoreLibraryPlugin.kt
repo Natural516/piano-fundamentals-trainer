@@ -2,6 +2,7 @@ package com.pianofundamentals.trainer
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.AtomicFile
@@ -14,6 +15,7 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -26,7 +28,7 @@ import java.util.zip.ZipFile
 internal const val SCORE_FILE_LIMIT = 12L * 1024 * 1024
 private const val SCORE_BATCH_LIMIT = 24
 private val scoreId = Regex("[0-9a-f]{64}")
-private val fileFormats = setOf("mid", "midi", "xml", "musicxml", "mxl")
+private val fileFormats = setOf("mid", "midi", "xml", "musicxml", "mxl", "pdf")
 
 internal class ScoreLibraryError(val code: String) : Exception(code)
 
@@ -101,6 +103,8 @@ private fun extractMxl(archive: File, target: File) {
 class ScoreLibraryPlugin : Plugin() {
     private val worker = Executors.newSingleThreadExecutor()
     private val root get() = File(context.filesDir, "score-library-v1")
+    private val pdf by lazy { ScorePdfPages(File(context.cacheDir, "score-pages-v1")) }
+    private val collections get() = File(root, "collections.json")
     private val staging get() = File(root, ".imports")
     private val works get() = File(root, "works")
     private val tokens = mutableSetOf<String>()
@@ -116,6 +120,32 @@ class ScoreLibraryPlugin : Plugin() {
     override fun handleOnDestroy() {
         worker.shutdown()
         super.handleOnDestroy()
+    }
+
+    // The manifest stays landscape. Only the score shelf and reader use the user's
+    // rotation policy. No device settings or orientation permissions are needed.
+    @PluginMethod
+    fun setLibraryBrowsing(call: PluginCall) {
+        val enabled = call.getBoolean("enabled")
+        val host = activity
+        if (enabled == null || host == null) {
+            call.reject("orientation")
+            return
+        }
+        host.runOnUiThread {
+            if (host.isFinishing || host.isDestroyed) {
+                call.reject("orientation")
+                return@runOnUiThread
+            }
+            val requested = if (enabled) ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            try {
+                if (host.requestedOrientation != requested) host.requestedOrientation = requested
+                call.resolve()
+            } catch (_: IllegalStateException) {
+                call.reject("orientation")
+            }
+        }
     }
 
     @PluginMethod
@@ -153,7 +183,9 @@ class ScoreLibraryPlugin : Plugin() {
             name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: ""
             name = name.substringAfterLast('/').substringAfterLast('\\').take(200)
-            val format = name.substringAfterLast('.', "").lowercase()
+            val format = name.substringAfterLast('.', "").lowercase().ifEmpty {
+                if (context.contentResolver.getType(uri) == "application/pdf") "pdf" else ""
+            }
             if (format !in fileFormats) throw ScoreLibraryError("format")
             if (tokens.size >= SCORE_BATCH_LIMIT) throw ScoreLibraryError("batchLimit")
             if (!dir.mkdirs()) throw ScoreLibraryError("storage")
@@ -161,17 +193,23 @@ class ScoreLibraryPlugin : Plugin() {
             val original = File(dir, "original")
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 original.outputStream().use { destination ->
-                    if (copyScoreBounded(stream, destination, SCORE_FILE_LIMIT, digest) == 0L) throw ScoreLibraryError("emptyScore")
+                    if (copyScoreBounded(stream, destination, if (format == "pdf") PDF_BYTE_LIMIT else SCORE_FILE_LIMIT, digest) == 0L)
+                        throw ScoreLibraryError(if (format == "pdf") "badPdf" else "emptyScore")
                 }
             } ?: throw ScoreLibraryError("storage")
             val id = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-            if (File(works, id).exists()) throw ScoreLibraryError("duplicate")
+            if (File(works, id).exists()) {
+                dir.deleteRecursively()
+                return JSObject().apply { put("filename", name); put("existingId", id); put("error", "duplicate") }
+            }
             if (format == "mxl") {
                 try { extractMxl(original, File(dir, "music.xml")) }
                 catch (error: ScoreLibraryError) { throw error }
                 catch (error: Exception) { throw ScoreLibraryError("badMxl") }
             }
-            File(dir, "meta.json").writeText(JSONObject().put("id", id).put("format", format).put("filename", name).toString())
+            val entry = JSONObject().put("id", id).put("format", format).put("filename", name)
+            if (format == "pdf") entry.put("pages", pdf.inspect(original))
+            File(dir, "meta.json").writeText(entry.toString())
             tokens.add(token)
             JSObject().apply { put("token", token); put("id", id); put("format", format); put("filename", name) }
         } catch (error: Exception) {
@@ -191,18 +229,72 @@ class ScoreLibraryPlugin : Plugin() {
         return dir
     }
 
+    private fun readShelves(): JSONArray = if (collections.exists())
+        JSObject(AtomicFile(collections).readFully().toString(Charsets.UTF_8)).getJSONArray("shelves")
+        else JSONArray()
+
     @PluginMethod
     fun list(call: PluginCall) = run(call) {
         val result = JSArray()
         works.listFiles()?.filter { it.isDirectory && scoreId.matches(it.name) }?.forEach { result.put(readMetadata(it)) }
-        JSObject().apply { put("items", result) }
+        JSObject().apply {
+            put("items", result)
+            put("shelves", readShelves())
+        }
+    }
+
+    @PluginMethod
+    fun organize(call: PluginCall) = run(call) {
+        val shelves = call.getArray("shelves") ?: throw ScoreLibraryError("storage")
+        if (shelves.length() > 500 || shelves.toString().length > 2_000_000) throw ScoreLibraryError("storage")
+        for (i in 0 until shelves.length()) {
+            val shelf = shelves.getJSONObject(i)
+            if (shelf.getString("name").trim().length !in 1..48) throw ScoreLibraryError("storage")
+            val ids = shelf.getJSONArray("ids")
+            for (j in 0 until ids.length()) {
+                if (!scoreId.matches(ids.getString(j))) throw ScoreLibraryError("storage")
+            }
+        }
+        writeScoreJson(collections, JSObject().apply { put("shelves", shelves) })
+        JSObject()
+    }
+
+    private fun pdfLocation(call: PluginCall): Pair<File, Int> {
+        val dir = work(call)
+        val entry = readMetadata(dir)
+        val index = call.getInt("page") ?: -1
+        if (entry.getString("format") != "pdf" || index !in 0 until entry.optInt("pages", 0))
+            throw ScoreLibraryError("badPdf")
+        return dir to index
+    }
+
+    @PluginMethod
+    fun pdfPage(call: PluginCall) = run(call) {
+        val (dir, index) = pdfLocation(call)
+        pdf.render(dir, index, call.getString("size") ?: "page")
+    }
+
+    // Pencil marks live alongside the imported copy. Export always reads the original.
+    @PluginMethod
+    fun pdfInk(call: PluginCall) = run(call) {
+        val (dir, index) = pdfLocation(call)
+        val file = File(dir, "ink-$index.json")
+        val strokes = call.getArray("strokes")
+        if (strokes != null) {
+            if (strokes.toString().length > 2_000_000) throw ScoreLibraryError("inkLimit")
+            writeScoreJson(file, JSObject().apply { put("strokes", strokes) })
+            JSObject()
+        } else if (file.exists()) JSObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+        else JSObject().apply { put("strokes", JSArray()) }
     }
 
     @PluginMethod
     fun read(call: PluginCall) = run(call) {
         val token = call.getString("token")
         val dir = if (token != null && tokens.contains(token)) File(staging, token) else work(call)
-        val filename = if (readMetadata(dir).getString("format") == "mxl") "music.xml" else "original"
+        val format = readMetadata(dir).getString("format")
+        if (format == "pdf") throw ScoreLibraryError("badPdf")
+        val filename = if (format == "mxl") "music.xml" else "original"
         val file = File(dir, filename)
         if (file.length() !in 1..SCORE_FILE_LIMIT) throw ScoreLibraryError("storage")
         JSObject().put("data", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
@@ -236,22 +328,22 @@ class ScoreLibraryPlugin : Plugin() {
             entry.put("seconds", data.optDouble("seconds", 0.0).coerceIn(0.0, 86400.0))
             entry.put("importedAt", System.currentTimeMillis())
         }
+        if (data.optBoolean("opened")) entry.put("openedAt", System.currentTimeMillis())
+        if (data.has("favorite")) entry.put("favorite", data.getBoolean("favorite"))
+        if (entry.getString("format") == "pdf") {
+            val reading = data.optJSONObject("reading")
+            if (reading != null) {
+                if (reading.toString().length > 32768) throw ScoreLibraryError("storage")
+                entry.put("reading", reading)
+            }
+            return
+        }
         if (data.has("position")) entry.put("position", data.optDouble("position", 0.0).coerceIn(0.0, 86400.0))
         val settings = data.optJSONObject("settings")
         if (settings != null && settings.toString().length <= 8192) entry.put("settings", settings)
     }
 
-    private fun writeMetadata(dir: File, entry: JSObject) {
-        val file = AtomicFile(File(dir, "meta.json"))
-        val stream = file.startWrite()
-        try {
-            stream.write(entry.toString().toByteArray(Charsets.UTF_8))
-            file.finishWrite(stream)
-        } catch (error: Exception) {
-            file.failWrite(stream)
-            throw error
-        }
-    }
+    private fun writeMetadata(dir: File, entry: JSObject) = writeScoreJson(File(dir, "meta.json"), entry)
 
     @PluginMethod
     fun update(call: PluginCall) = run(call) {
@@ -267,7 +359,26 @@ class ScoreLibraryPlugin : Plugin() {
         val dir = work(call)
         val removed = File(staging, UUID.randomUUID().toString())
         if (!dir.renameTo(removed)) throw ScoreLibraryError("storage")
+        try {
+            // Re-importing identical bytes later must not resurrect old memberships.
+            val shelves = readShelves()
+            var changed = false
+            for (i in 0 until shelves.length()) {
+                val ids = shelves.getJSONObject(i).getJSONArray("ids")
+                for (j in ids.length() - 1 downTo 0) {
+                    if (ids.getString(j) == dir.name) {
+                        ids.remove(j)
+                        changed = true
+                    }
+                }
+            }
+            if (changed) writeScoreJson(collections, JSObject().apply { put("shelves", shelves) })
+        } catch (e: Exception) {
+            removed.renameTo(dir)
+            throw e
+        }
         removed.deleteRecursively()
+        pdf.evict(dir.name)
         JSObject()
     }
 
@@ -277,7 +388,7 @@ class ScoreLibraryPlugin : Plugin() {
             val metadata = readMetadata(work(call))
             startActivityForResult(call, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "application/octet-stream"
+                type = if (metadata.getString("format") == "pdf") "application/pdf" else "application/octet-stream"
                 putExtra(Intent.EXTRA_TITLE, metadata.getString("filename"))
             }, "exportPicked")
         }.onFailure { call.reject("storage") }
@@ -287,9 +398,11 @@ class ScoreLibraryPlugin : Plugin() {
     fun exportPicked(call: PluginCall, result: ActivityResult) = run(call) {
         if (result.resultCode != Activity.RESULT_OK) return@run JSObject().put("exported", false)
         val uri = result.data?.data ?: throw ScoreLibraryError("storage")
-        val file = File(work(call), "original")
+        val dir = work(call)
+        val limit = if (readMetadata(dir).getString("format") == "pdf") PDF_BYTE_LIMIT else SCORE_FILE_LIMIT
+        val file = File(dir, "original")
         context.contentResolver.openOutputStream(uri, "w")?.use { out ->
-            file.inputStream().use { copyScoreBounded(it, out, SCORE_FILE_LIMIT) }
+            file.inputStream().use { copyScoreBounded(it, out, limit) }
         } ?: throw ScoreLibraryError("storage")
         JSObject().put("exported", true)
     }
