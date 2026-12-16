@@ -1,121 +1,105 @@
 # Piano Fundamentals Trainer
 
-导入乐谱，在平板上读谱或连接 MIDI 键盘跟弹，也可以专项练习识谱、和弦与音程。<br>
-Read a PDF on your Android tablet, play along with a score, or work on note reading, chords and intervals with a MIDI keyboard.
+**钢琴基本功训练器** · 在 Android 平板上看谱、听曲，连接 MIDI 键盘跟弹或练习基本功。<br>
+Read sheet music and listen offline on your Android tablet. Connect a MIDI keyboard to play along or practice notes, chords and intervals.
 
 Android 1.8.0
 
-[下载正式 APK / Download APK](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest) · [中文](#zh) · [English](#en) · [更新记录 / Changelog](CHANGELOG.md)
+[下载 APK · Download APK (17.3 MB)](https://github.com/Natural516/piano-fundamentals-trainer/releases/download/v1.8.0/piano-fundamentals-trainer-1.8.0-vc18-production.apk) · [中文](#zh) · [English](#en) · [发布说明 · Release notes](https://github.com/Natural516/piano-fundamentals-trainer/releases/tag/v1.8.0)
 
 <a id="zh"></a>
 
 ## 中文
 
-### 从读谱到跟弹
+**只用平板就能开始。** 打开 **乐曲练习 → 我的乐谱 → 导入乐谱**，选一份 PDF 看谱，或用 MIDI、MusicXML 文件听钢琴示范。安装包已内置钢琴音源，可以离线播放。
 
-钢琴基本功训练器面向 Android 平板。打开自己的乐谱就能看谱或听示范。连接 MIDI 键盘后，可以逐句跟弹，也可以单独练习认音、构建和弦与辨认音程。
+![Android 1.8.0 首页，提供识谱、和弦、音程和乐曲练习四个入口](docs/screenshots/android-v1.8.0-home.png)
 
-- **识谱练习**：识读五线谱单音或双音，在键盘上弹出对应音符。可选择高音谱表、低音谱表或大谱表，以及调性、题数等设置。它训练音符识读与键盘定位，不是完整曲谱的连续视奏。
-- **和弦练习**：通过分解和弦与柱式和弦，练习构成音、转位与键盘定位。**循序练习**围绕一个选定大调的七个调内和弦，随题数逐步扩展三和弦、七和弦与转位；**综合随机**混合当前练习支持的完整根音、和弦类型与转位范围，不限于单一调性。
-- **音程练习**：按指定低音构造八度内 **26 种音程**，支持固定题数、无限练习与可选答案提示。
-- **乐曲练习**　从首页的「乐曲练习」打开「我的乐谱」，导入 MIDI、MusicXML 或 MXL 文件，点击播放即可用内置钢琴离线听曲。连接 MIDI 键盘后可选择等待式跟弹或实时跟弹。支持分手练习、片段循环和变速。
-- **PDF 阅谱**　竖屏默认单页，横屏默认双页。退出阅读时书架保留当前方向，可继续搜索、收藏和换谱。PDF 仅供阅读，同名文件按不同编排分别保存。
-- **乐理工具**：查询和弦、大调音阶、调号与音程。
-- **练习历史与识谱分析**：回顾已保存的结果、练习趋势，以及需要重点巩固的音符。
+### 我的乐谱
 
-### 真实应用画面
-
-以下为历史版本实机截图。报告与分析来自 **Android 1.7.2 正式应用**，首页和练习画面来自 **Android 1.7.1 正式应用**。均在 Lenovo TB375FC 上使用内置浅色主题，报告与分析展示已有真实练习记录。1.8.0 首页新增了乐曲练习入口。
-
-#### 首页
-
-![首页：识谱、和弦、音程入口与最近练习](docs/screenshots/android-v1.7.1-home.png)
+| 手上的文件 | 可以怎样使用 |
+| --- | --- |
+| MusicXML / MXL（`.musicxml`、`.xml`、`.mxl`） | 在五线谱和 88 键瀑布流之间切换，听曲或跟弹 |
+| MIDI（`.mid`、`.midi`） | 看 88 键瀑布流，听曲或跟弹 |
+| PDF（`.pdf`） | 阅读、批注和添加书签。PDF 仅供阅谱，不自动识谱或播放 |
 
 <details>
-<summary>查看识谱、和弦与音程练习画面</summary>
+<summary>第一次导入乐谱</summary>
 
-#### 识谱练习
+![空白乐谱库，右上角和页面中央都有导入乐谱按钮](docs/screenshots/android-v1.8.0-library.png)
 
-![识谱运行页：五线谱题目、暂停与本轮统计](docs/screenshots/android-v1.7.1-sight-reading.png)
+点击 **导入乐谱**，在 Android 文件选择器中选择文件。只选一份乐谱时，导入后会直接打开。点击 **播放** 才会发声。
 
-#### 和弦练习
-
-![和弦运行页：分解和弦、柱式和弦与构成音](docs/screenshots/android-v1.7.1-chord-practice.png)
-
-#### 音程练习
-
-![音程运行页：指定低音、目标音程与答案提示](docs/screenshots/android-v1.7.1-interval-practice.png)
+在乐谱库里可以按曲名或作曲者搜索，也可以收藏、创建曲集。同一首曲子的不同编配各自保存，应用不会仅凭曲名把 PDF 和 MIDI 配对。
 
 </details>
 
-#### 单次识谱报告
+**读 PDF 时**，竖屏默认单页，横屏默认双页。点页面边缘翻页，点中央可切换连续滚动、调整智能裁边或写批注。旋转平板、退出再打开时会保留阅读位置。批注保存在本机，导出原文件不包含批注。
 
-![单次识谱报告：本次易错音与长思考音](docs/screenshots/android-v1.7.2-sight-report.png)
+### 把难弹的几小节单独练熟
 
-#### 长期识谱分析
+1. **先听一遍**　用自动播放熟悉旋律，打开 **A–B 循环**，在进度条上选好起点和终点。可以放慢速度，重新打开作品时速度回到 100%。
+2. **按自己的节奏弹**　连接 MIDI 键盘，选择 **等待式跟弹**。弹对当前音符或和弦后，乐谱才会继续。可以单练一只手，让应用播放另一只手的声部。
+3. **跟上节拍**　切换到 **实时跟弹**。时间轴按选定速度前进，遇到错音也不会停下来。需要时可打开节拍器。
 
-![长期识谱分析：最近完整练习中相对较慢的正确作答，按谱号分别统计](docs/screenshots/android-v1.7.2-sight-analysis.png)
+### 连接 MIDI 键盘
 
-### 为什么使用它
+跟弹和下面三项基本功练习需要 MIDI 键盘。打开 **设置 → MIDI 设备**，选择一种连接方式。
 
-- **练在真实键盘上**：把谱面识读与实际按键联系起来。
-- **即时反馈**：收到 MIDI 输入后判断当前题目，帮助发现识读和定位错误。
-- **有针对性地复习**：用报告和逐音分析找到反复出错或答对较慢的音符。
-- **记录保存在本地**：练习历史与设置保存在设备上；下载和检查更新需要网络。
+| 连接方式 | 操作 |
+| --- | --- |
+| Bluetooth MIDI | 打开钢琴和平板蓝牙，允许附近设备权限，点击 **扫描蓝牙设备**，再选择设备连接 |
+| USB MIDI | 用数据线连接键盘和支持 USB 主机模式的平板，必要时使用 OTG 转接器。点击 **刷新 MIDI 设备**，再选择设备连接 |
 
-MIDI 反馈用于音符与练习任务判定，不评价手型、音色、触键质量或音乐表现力。
+一次连接一个输入设备。应用通过 MIDI 接收音符，普通蓝牙音频和麦克风不能用于判题。反馈只针对音符和练习任务，不评价手型、触键或表现力。已实测 Lenovo TB375FC 搭配 Roland FP-30X，其他兼容键盘也可使用。
 
-### 设备要求与 MIDI 连接
+> **跟弹时琴声重叠？** 如果电钢琴已经发声，在设置里关闭 **跟弹时播放内置钢琴声**。这不会关闭自动播放或另一只手的伴奏。
 
-- **Android 7.0 或更高版本**，主要面向横屏 Android 平板。达到最低系统要求，不代表所有设备都已通过 MIDI 兼容测试。
-- 阅读 PDF 和自动播放无需外接设备。跟弹和专项练习需要有 MIDI 输出的键盘，支持 **Bluetooth MIDI** 与 **USB MIDI**，一次连接一个输入设备。
-- USB 连接需要兼容的数据线及平板所需的 USB 转接器 / OTG；Bluetooth MIDI 需要设备和 Android 的相应支持。
+### 基本功练习与复盘
 
-应用不绑定钢琴品牌或型号。**Lenovo TB375FC + Roland FP-30X** 是已验证的设备组合，不是设备白名单；其它设备的兼容性取决于 MIDI 设备、Android 系统和连接方式。
+| 练习 | 练什么 |
+| --- | --- |
+| 识谱练习 | 在高音谱表、低音谱表或大谱表上认读单音与双音，找到对应琴键 |
+| 和弦练习 | 先分解弹奏，再同时按下构成音。循序练习围绕一个大调的七个调内和弦展开，综合随机混合根音、类型和转位 |
+| 音程练习 | 从指定低音出发，构建八度内的 26 种音程，可按题数或无限练习 |
+| 乐理工具 | 随时查询和弦、音程、大调音阶与调号 |
 
-> 普通蓝牙音频连接不等于 Bluetooth MIDI。应用接收 MIDI 音符数据，不通过麦克风识别普通声学钢琴的声音。
+<details>
+<summary>查看识谱、和弦和音程练习画面</summary>
 
-### 如何开始
+![识谱练习的五线谱题目与本轮统计](docs/screenshots/android-v1.7.1-sight-reading.png)
 
-1. 从 [Latest Release](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest) 的 Assets 下载正式 `.apk`，按 Android 提示安装。
-2. **看谱或听曲**　打开 **首页 → 乐曲练习 → 我的乐谱**，选择 **导入乐谱**。MIDI、MusicXML 和 MXL 可直接播放。PDF 可裁边、批注，重新打开时回到上次阅读位置。
-3. **连接键盘**　打开 **设置 → MIDI 设备**。蓝牙连接需开启系统和乐器的蓝牙，允许附近设备权限，点击 **扫描蓝牙设备**。有线连接请插好数据线并点击 **刷新 MIDI 设备**。选择设备并连接。
-4. **跟弹或专项练习**　想按自己的节奏练习时选择 **等待式跟弹**，想随音乐前进时选择 **实时跟弹**。也可以从首页进入识谱、和弦或音程练习。
+![和弦练习的分解和弦与柱式和弦](docs/screenshots/android-v1.7.1-chord-practice.png)
 
-在 **设置** 中可点击选择 **中文 / English** 和浅色 / 深色主题。练习可以暂停；提前结束时，可以选择保存记录或 **不保存并结束**。
+![音程练习的指定低音与答案提示](docs/screenshots/android-v1.7.1-interval-practice.png)
 
-### 下载与升级
+</details>
 
-当前稳定版本为 **Android 1.8.0**，可免费下载。
+三项基本功练习可暂停，提前结束时可选择是否保存。乐曲跟弹不会写入练习记录。打开 **记录** 查看已有报告与练习趋势。想决定下一轮先练哪些音，可以分别看两列。
 
-**[下载正式 APK](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest)**
+- **易错音** 按目标音统计按错和超时次数。长期分析只列出至少出现 5 次的音。
+- **长思考音** 按答对时的反应时间中位数排序，帮你找到认得准、但还需要多想一下的音。
 
-升级时使用正式 Release 的 APK 覆盖安装，或在应用中打开 **检查更新**。Android 会要求确认安装。不要为升级先卸载应用或清除数据；保留原安装才能保留本地记录与设置。
+![长期识谱分析，按谱号分别展示易错音和长思考音](docs/screenshots/android-v1.7.2-sight-analysis.png)
 
-### 练习历史与识谱分析
+<details>
+<summary>单次报告和长期分析有什么区别？</summary>
 
-在 **记录** 中回顾已保存练习的完成题数、正确率和练习趋势。单次识谱报告展示 **本次易错音** 与 **本次长思考音**，帮助决定下一轮重点练什么。
+单次识谱报告每列最多列出 5 个音。打开 **记录 → 识谱 → 识谱分析** 可查看最近最多 10 次完整练习中的有效单音数据。长期长思考音只统计至少有 5 次正确作答的音，最多显示 10 个。高低音谱号、谱面拼写和八度分别统计。
 
-在 **记录 → 识谱筛选 → 识谱分析** 中，查看最近最多 10 次完整识谱练习的长期表现。逐音分析仅使用实际存在的 **单音逐音数据**，按谱号、谱面拼写和八度分别统计；双音练习不提供同等逐音分析。长思考音展示正确作答反应时间中位数最长的最多 10 个音，每个音至少需要 5 次正确样本，帮助找到最近相对较慢的音，而不是判断异常或能力。没有合格样本时会明确提示数据不足。
+![单次识谱报告的本次易错音与本次长思考音](docs/screenshots/android-v1.7.2-sight-report.png)
 
-### 个性化主题
+</details>
 
-设置中可切换浅色、深色和已安装的兼容主题。
+### 安装与更新
 
-升级后可继续使用已安装的 **Bocchi（孤独摇滚）1.1.0**。本版移除了设置中的主题包导入入口。
+- 支持 **Android 7.0 及以上**，主要为平板设计。乐谱库和 PDF 阅谱支持横竖屏，演奏页面使用横屏。
+- 在 **设置 → 检查更新** 中升级。如果应用内下载中断，可从 [最新正式版](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest) 下载 APK 覆盖安装。**请保留原应用和数据**，以免丢失本机记录、乐谱和设置。
+- 设置里可选择中文或 English，以及浅色、深色和已安装的兼容主题。1.8.0 移除了主题包导入入口，已安装的孤独摇滚 1.1.0 仍可使用。
 
-### 开源与开发文档
+截图均来自 Lenovo TB375FC，使用内置浅色主题。首页与乐谱库来自 **Android 1.8.0 正式应用**，报告与分析来自 **Android 1.7.2 正式应用**，三项基本功练习画面来自 **Android 1.7.1 正式应用**。[截图来源](docs/screenshots/README.md)
 
-代码采用 [Apache License 2.0](LICENSE)。开发与维护信息：
-
-- [构建指南](BUILDING.md)
-- [开发指南](DEVELOPMENT.md)
-- [安全说明](SECURITY.md)
-- [更新记录](CHANGELOG.md)
-- [第三方声明](THIRD_PARTY_NOTICES.md)
-- [截图来源](docs/screenshots/README.md)
-
-[返回顶部](#piano-fundamentals-trainer) · [English](#en)
+[构建](BUILDING.md) · [开发](DEVELOPMENT.md) · [更新记录](CHANGELOG.md) · [安全说明](SECURITY.md) · [Apache 2.0](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [返回顶部](#piano-fundamentals-trainer)
 
 ---
 
@@ -123,108 +107,92 @@ MIDI 反馈用于音符与练习任务判定，不评价手型、音色、触键
 
 ## English
 
-### Read, listen and play along
+**Start with just your tablet.** Open **Score Practice → Score library → Import scores**. Choose a PDF to read, or open a MIDI or MusicXML score and tap **Play**. The APK includes a piano that works offline, with no extra downloads.
 
-Open your own scores on an Android tablet to read sheet music or listen to a piece. With a MIDI keyboard, you can play along at your own pace or work on notes, chords and intervals.
+![Android 1.8.0 Home with Sight Reading, Chord Practice, Interval Practice and Score Practice](docs/screenshots/android-v1.8.0-en-home.png)
 
-- **Sight Reading**: identify single notes or pairs on a staff and play the matching keys. Choose treble, bass or grand staff, a key and a question count. This is note-reading and keyboard-location practice, not continuous sight-reading of complete scores.
-- **Chord Practice**: practice chord tones, inversions and keyboard placement through arpeggios and block chords. **Progressive practice** uses the seven diatonic chords of one selected major key, expanding into triads, seventh chords and inversions according to the question count. **Mixed practice** draws from the full root, chord-type and inversion range supported by the practice module, without restricting the session to one key.
-- **Interval Practice**: build **26 interval types within the octave** above a specified bass note, with fixed-count or unlimited sessions and optional answer hints.
-- **Score Practice** opens the score library from Home. Import MIDI, MusicXML or MXL files and tap Play to listen offline with the built-in piano. Connect a MIDI keyboard for wait-for-note or real-time practice. Choose a hand, loop a passage or adjust tempo.
-- **PDF reader** opens one page in portrait and a spread in landscape. The library follows the same orientation when you return. PDFs are for reading only. Files with matching titles stay separate.
-- **Theory Tools**: look up chords, major scales, key signatures and intervals.
-- **Practice History and Sight Reading Analysis**: review saved results, practice trends and notes that need more attention.
+### Score library
 
-### Real app screenshots
-
-These earlier screenshots show reports and analysis from the **Android 1.7.2 production app** and Home and practice sessions from the **Android 1.7.1 production app**. All were captured on a Lenovo TB375FC with the built-in Light theme and existing practice records. Home gained a Score Practice entry in 1.8.0.
-
-#### Home
-
-![Home: Sight Reading, Chord Practice, Interval Practice and the last session](docs/screenshots/android-v1.7.1-en-home.png)
+| File | What you can do |
+| --- | --- |
+| MusicXML / MXL (`.musicxml`, `.xml`, `.mxl`) | Listen or play along using sheet music or the 88-key waterfall |
+| MIDI (`.mid`, `.midi`) | Listen or play along using the 88-key waterfall |
+| PDF (`.pdf`) | Read, annotate and bookmark pages. The app does not convert PDFs into playable notes |
 
 <details>
-<summary>View Sight Reading, Chord Practice and Interval Practice</summary>
+<summary>Import your first score</summary>
 
-#### Sight Reading
+![Empty score library with Import scores at the top right and in the center](docs/screenshots/android-v1.8.0-en-library.png)
 
-![Sight Reading in progress: staff, pause control and session statistics](docs/screenshots/android-v1.7.1-en-sight-reading.png)
+Tap **Import scores** and choose a file in the Android file picker. Importing one score opens it directly. Playback starts when you tap **Play**.
 
-#### Chord Practice
-
-![Chord Practice in progress: arpeggio, block chord and chord tones](docs/screenshots/android-v1.7.1-en-chord-practice.png)
-
-#### Interval Practice
-
-![Interval Practice in progress: bass note, requested interval and answer hints](docs/screenshots/android-v1.7.1-en-interval-practice.png)
+Search by title or composer, mark favorites and organize scores into collections. Different arrangements stay separate, even when a PDF and a MIDI file share a title.
 
 </details>
 
-#### Single-session sight-reading report
+**Reading a PDF?** The reader defaults to one page in portrait and two in landscape. Tap either edge to turn pages. Tap the center for continuous scrolling, automatic margin cropping and annotations. Your place is saved when you rotate the tablet or reopen the score. Annotations stay on your device and are excluded when you export the original file.
 
-![Sight-reading report: errors and slow responses in this session](docs/screenshots/android-v1.7.2-en-sight-report.png)
+### Practice a difficult passage
 
-#### Long-term sight-reading analysis
+1. **Listen first.** In **Playback**, choose **Loop A–B** and set both points on the progress bar. Slow the passage down as needed. Reopening the piece resets the speed to 100%.
+2. **Take your time.** Connect a MIDI keyboard and choose **Wait mode**. The score advances when you play the right note or chord. Practice one hand and let the app play the other part.
+3. **Keep time.** Switch to **Performance**. The piece continues at the selected tempo even if you miss a note. Turn on the metronome for a steady beat.
 
-![Long-term analysis: relatively slower correct responses from completed sessions, separated by clef](docs/screenshots/android-v1.7.2-en-sight-analysis.png)
+### Connect a MIDI keyboard
 
-### Why use it
+Play-along modes and the three exercises below require a MIDI keyboard. Open **Settings → MIDI device** and choose one connection method.
 
-- **Practice on a physical keyboard**: connect written notes with actual keys.
-- **Get immediate feedback**: MIDI input is used to judge the current task and reveal reading or placement errors.
-- **Review with a purpose**: reports and per-note analysis highlight recurring errors and slower correct responses.
-- **Keep records locally**: practice history and settings stay on your device; downloads and update checks need a network connection.
+| Connection | Steps |
+| --- | --- |
+| Bluetooth MIDI | Enable Bluetooth on the instrument and tablet, allow nearby devices, tap **Scan for Bluetooth devices** and connect to your keyboard |
+| USB MIDI | Connect a data cable to a tablet that supports USB host mode. Use an OTG adapter if needed. Tap **Refresh MIDI devices** and connect to your keyboard |
 
-MIDI feedback assesses notes and practice tasks, not hand posture, tone, touch quality or musical expression.
+The app accepts one MIDI input at a time. Bluetooth audio and microphone input cannot supply MIDI notes. Feedback covers the notes you play, without judging posture, touch or expression. We tested a Lenovo TB375FC with a Roland FP-30X. Other compatible MIDI keyboards can also be used.
 
-### Device requirements and MIDI
+> **Hearing each note twice?** If your keyboard already produces sound, turn off **Built-in piano sound while playing along** in Settings. Playback and accompaniment for the other hand will still work.
 
-- **Android 7.0 or later**, primarily on landscape Android tablets. Meeting the minimum OS requirement does not mean every device has passed MIDI compatibility testing.
-- Read PDFs and listen to scores without a keyboard. Use a MIDI keyboard for play-along and technique practice. The app supports **Bluetooth MIDI** and **USB MIDI** with one input device at a time.
-- USB connections need a compatible data cable and any USB adapter / OTG required by your tablet. Bluetooth MIDI requires support from both the instrument and Android.
+### Fundamentals and practice history
 
-The app is not tied to a piano brand or model. **Lenovo TB375FC + Roland FP-30X** is a tested combination, not a device whitelist. Compatibility depends on the MIDI device, Android system and connection method.
+| Activity | What to practice |
+| --- | --- |
+| Sight Reading | Find single notes or pairs on the keyboard from the treble, bass or grand staff |
+| Chord Practice | Play the notes separately, then together. Progressive practice builds on seven diatonic chords in one major key. Mixed practice varies roots, chord types and inversions |
+| Interval Practice | Build 26 interval types within an octave from a given bass note. Choose a question count or practice without a limit |
+| Theory Tools | Look up chords, intervals, major scales and key signatures |
 
-> Bluetooth audio is not Bluetooth MIDI. The app receives MIDI note data; it does not recognize an acoustic piano through a microphone.
+<details>
+<summary>See the three exercises</summary>
 
-### Get started
+![Staff and session progress in Sight Reading](docs/screenshots/android-v1.7.1-en-sight-reading.png)
 
-1. Download the production `.apk` from the Assets section of the [Latest Release](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest) and follow Android's installation prompts.
-2. **Read or listen.** Open **Home → Score Practice → Score library** and choose **Import scores**. Tap Play for MIDI, MusicXML or MXL files. The PDF reader supports margin cropping and annotations and remembers where you left off.
-3. **Connect a keyboard.** Open **Settings → MIDI device**. For Bluetooth MIDI, enable Bluetooth on the instrument and tablet, allow nearby devices and choose **Scan for Bluetooth devices**. For USB MIDI, connect the cable and choose **Refresh MIDI devices**. Select your device and connect.
-4. **Play along.** Let the app wait for each note or play in real time. You can also open Sight Reading, Chord Practice or Interval Practice from Home.
+![Arpeggios and block chords in Chord Practice](docs/screenshots/android-v1.7.1-en-chord-practice.png)
 
-In **Settings**, choose **中文 / English** and Light / Dark appearance. You can pause a session; when ending early, choose whether to save the record or **End without saving**.
+![Starting note and answer hints in Interval Practice](docs/screenshots/android-v1.7.1-en-interval-practice.png)
 
-### Download and update
+</details>
 
-The current stable version is **Android 1.8.0**, available free of charge.
+Pause any of the three exercises or finish early and choose whether to save the session. Playing along with a score does not add a session to History. Open **History** to review reports and trends. When deciding what to practice next, look for two kinds of notes.
 
-**[Download the production APK](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest)**
+- **Error-prone notes** include wrong answers and timeouts. The longer-term list considers notes that appeared at least five times.
+- **Slow-response notes** show which notes took you longest to find, ranked by median time for correct answers.
 
-To update, install the official Release APK over the existing app, or use **Check for updates** in the app. Android asks you to confirm installation. Do not uninstall or clear app data just to update: keep the existing installation to retain local records and settings.
+![Sight Reading Analysis with separate rankings by clef for errors and slow responses](docs/screenshots/android-v1.7.2-en-sight-analysis.png)
 
-### Practice history and sight-reading analysis
+<details>
+<summary>How do the session report and longer-term analysis differ?</summary>
 
-Open **History** to review completed-question counts, accuracy and practice trends. A single-session sight-reading report highlights **Errors in this session** and **Slow responses in this session**, helping you choose what to focus on next.
+Each list in the session report shows up to five notes. Open **History → Sight reading → Sight Reading Analysis** to review available single-note data from up to ten recent completed sessions. The slow-response list includes up to ten notes with at least five correct answers each. Notes are grouped by clef, written spelling and octave.
 
-Choose **History → Sight reading filter → Sight Reading Analysis** to review up to the latest 10 completed sight-reading sessions. Per-note analysis uses only actual **single-note detail**, counting clefs, written spellings and octaves separately. Double-note practice does not provide equivalent per-note analysis. Slow-response notes rank up to 10 notes by their longest median correct-response times, with at least 5 correct samples per note. This identifies relatively slower responses, not abnormalities or ability scores. The page explains when there are no eligible samples.
+![Sight Reading session report with errors and slow responses](docs/screenshots/android-v1.7.2-en-sight-report.png)
 
-### Personalize the appearance
+</details>
 
-Choose Light, Dark or a compatible installed theme in Settings.
+### Install and update
 
-You can keep using an installed **Bocchi 1.1.0** theme after upgrading. This version removes the theme package import control from Settings.
+- Designed for tablets running **Android 7.0 or later**. The library and PDF reader rotate with the tablet. The player uses landscape.
+- Open **Settings → Check for updates**. If a download stops, install the APK from the [latest release](https://github.com/Natural516/piano-fundamentals-trainer/releases/latest) over your existing app. **Keep the app installed and retain its data** to preserve your history, library and settings.
+- Settings offers Chinese and English, Light and Dark, and compatible themes already installed. Version 1.8.0 removes the theme import control. An installed Bocchi 1.1.0 theme still works.
 
-### Open source and development
+All screenshots were taken on a Lenovo TB375FC with the built-in Light theme. Home and the library show the **Android 1.8.0 production app**, reports and analysis the **Android 1.7.2 production app**, and the three exercises the **Android 1.7.1 production app**. [Screenshot sources](docs/screenshots/README.md)
 
-The code is licensed under [Apache License 2.0](LICENSE). For building and maintaining the app:
-
-- [Building](BUILDING.md)
-- [Development](DEVELOPMENT.md)
-- [Security](SECURITY.md)
-- [Changelog](CHANGELOG.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [Screenshot provenance](docs/screenshots/README.md)
-
-[Back to top](#piano-fundamentals-trainer) · [中文](#zh)
+[Building](BUILDING.md) · [Development](DEVELOPMENT.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Back to top](#piano-fundamentals-trainer)

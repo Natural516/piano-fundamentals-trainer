@@ -1,6 +1,19 @@
 # 产品截图来源
 
-## 当前正式 Android 1.7.2：报告与识谱分析
+## Android 1.8.0 首页与乐谱库
+
+2026-12-16 在 Lenovo TB375FC 上采集。正式包 `com.pianofundamentals.trainer`，Android 1.8.0 / versionCode 18。设备上的 APK 与 GitHub 正式包 SHA-256 相同，均为 `c606d4f68dd80333bce24758a70d3b1280c22d5ed041200e465e2c065b44bee7`。
+
+四张图片均为内置浅色主题下的 Android 横屏原始截图，2944 × 1840。首页展示四个练习入口及真实的上次练习摘要。乐谱库展示首次导入前的空白状态。采集时没有导入文件或创建练习记录。截图保留系统笔形悬浮入口，未裁切、重绘或替换文字。
+
+| 文件 | 语言 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| [android-v1.8.0-home.png](android-v1.8.0-home.png) | 中文 | 385688 | `4771b59334083cd7d8aa9d078f08f1a5939db91e477bd682993f956c1705429a` |
+| [android-v1.8.0-library.png](android-v1.8.0-library.png) | 中文 | 141680 | `cc105693906b522c99c1f3f38f9fa4a90022a78bf1090528c85e4591797f86ef` |
+| [android-v1.8.0-en-home.png](android-v1.8.0-en-home.png) | English | 384237 | `510cf05cf26e1428848fa9adbe97518dfe64a3bea96c660d03f880ebc8a6472a` |
+| [android-v1.8.0-en-library.png](android-v1.8.0-en-library.png) | English | 138356 | `ab2908c201034408e16e304aeab29768dc82c0e569ec6201e3226e2b08ca52ab` |
+
+## Android 1.7.2 报告与识谱分析
 
 采集日期：2026-10-12。真实 Lenovo TB375FC 横屏，2944 × 1840，正式 `com.pianofundamentals.trainer`，1.7.2 / versionCode 17，内置浅色 / Light，分别采集中文与 English。APK SHA-256：`896a3f7abd0b1e15fda10d952c8e52475eea67b831909b75809ce6f715f795ce`。
 
@@ -17,13 +30,13 @@
 
 真实长期分析显示最近 10 次完整练习的 10 行相对慢反应排名，首位高音谱号 D5（1.38 秒，18 次正确样本）。高音谱号 E4 未进入该 Top 10，但出现在单次报告（1.59 秒，4 次正确样本）。没有预设排名或修改记录。图中每个谱号、音名、样本数与时间均来自实际保存的数据。
 
-主 README 的首页与三个练习运行页保留下面真实 1.7.1 来源，因这些页面未改变；报告与分析使用本批 1.7.2 画面，不将旧空榜截图改名充当新版。
+主 README 保留这一批次的单次报告和长期分析画面。
 
-## 历史正式 Android 1.7.1（保留未变页面）
+## Android 1.7.1 专项练习及历史截图
 
 采集日期：2026-10-12。设备为 Lenovo TB375FC，横屏 2944 × 1840。App 为正式 `com.pianofundamentals.trainer`，版本 1.7.1 / versionCode 16，未使用 QA 或浏览器模拟。安装 APK 的 SHA-256 与 GitHub 正式 Release 完全一致：`2838f94a68603698a0a02e04b2a2bce54ffee825f8c2c4710b6b1885af442e2a`。
 
-本批每种语言均采集首页、三个练习 ACTIVE、History、单次识谱报告和长期识谱分析，使用内置浅色 / Light 主题，连接真实 Roland FP-30X Bluetooth MIDI。主 README 每种语言展示首页、单次报告、长期分析，三个运行画面放在折叠区；History 作为补充保留在本目录。
+本批每种语言均采集首页、三个练习 ACTIVE、History、单次识谱报告和长期识谱分析，使用内置浅色 / Light 主题，连接真实 Roland FP-30X Bluetooth MIDI。主 README 仅在折叠区使用本批次的识谱、和弦和音程练习画面。其余文件作为历史截图保留。
 
 全部原始 PNG 来自 Android `screencap`。未裁切、缩放、拼接、替字、降色、重绘或生成 UI。展示副本仅重压缩 PNG IDAT：解压扫描行完全一致，其它数据块逐字节保留。Pillow 完整解码确认原始图与展示图的 RGBA 像素完全相同。右侧灰色笔形浮动按钮是设备系统快捷入口，保留真实画面；不是 QA/debug 工具。
 

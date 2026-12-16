@@ -37,6 +37,15 @@ const signingEdits = [
   ["const { assertExactReleaseSigner } = require('./android-apk-verification-core.cjs')", "const { assertExactReleaseSigner } = require('./android-apk-verification-core.cjs')\nconst { assertCommittedVersionOrPreparation } = require('./android-release-candidate-version-contract.cjs')"],
   ["  assert.equal(version.replaceAll('\\r\\n', '\\n'), committed.replaceAll('\\r\\n', '\\n'))", "  assertCommittedVersionOrPreparation(committed, version,\n    execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repositoryRoot, encoding: 'utf8' }),\n    execFileSync('git', ['branch', '--show-current'], { cwd: repositoryRoot, encoding: 'utf8' }))"]
 ]
+// The published 1.8.0 landing page was refreshed after the release tag.
+const screenshotEdits = [
+  ["'18', '1.8.0'), 12)","'18', '1.8.0'), 14)",2],
+  ["  'docs/screenshots/android-v1.7.1-home.png',","  'docs/screenshots/android-v1.8.0-home.png',\n  'docs/screenshots/android-v1.8.0-library.png',"],
+  ["/android-(v1\\.7\\.[12])-/","/android-(v1\\.(?:7\\.[12]|8\\.0))-/"],
+  ["includes(file)).length, 6)","includes(file)).length, 7)",2],
+  ["assert.ok(readme.includes('**Android 1.7.2 production app**'))","assert.ok(readme.includes('**Android 1.7.2 production app**'))\nassert.ok(readme.includes('**Android 1.8.0 正式应用**'))\nassert.ok(readme.includes('**Android 1.8.0 production app**'))"],
+  ["6 Production Chinese + 6 Production English = 12, honest 1.7.1 Home and practice pages / 1.7.2 report and analysis attribution","7 Production Chinese + 7 Production English = 14, 1.8.0 Home and library / 1.7.1 exercises / 1.7.2 report and analysis attribution"]
+]
 const preparationEdits = [
   ["assert.deepEqual(properties, { versionCode: '17', versionName: '1.7.2' })","assert.deepEqual(properties, { versionCode: '18', versionName: '1.8.0' })"],
   ["Android release version source and public stable facts: 1.7.2 / code17","Android release version source and public stable facts: 1.8.0 / code18"],
@@ -65,7 +74,7 @@ function assertPreparationContractDelta(source = read('scripts/android-release-p
   assert.equal(createHash('sha256').update(publishedContract).digest('hex'), 'f41b63c2816ddc10aeb9562aa7f0258907fd9fc0e0b811c9b1359d793a09d0b5')
   // Reverse only the approved version and release-fact fixtures to the pinned 1.7.2 contract.
   const releaseContractSha256 = '137ae8d7e5d6cee5fac32f406f6dcf5cbf951ac045d3c3a81efc8e959f1de611'
-  assert.equal(createHash('sha256').update(normalizeExactEdits(source, preparationEdits)).digest('hex'), releaseContractSha256,
+  assert.equal(createHash('sha256').update(normalizeExactEdits(normalizeExactEdits(source, screenshotEdits), preparationEdits)).digest('hex'), releaseContractSha256,
     'release preparation retains the reviewed 1.7.2 public contract; theme/security/screenshot assertions stay frozen')
 }
 module.exports = { PREPARATION_BASE, CURRENT_PREPARATION_BASE, VERSION_PATH, beforeVersion, previousVersion, candidateVersion, normalizeCandidateVersion, assertCandidateVersion, assertCommittedVersionOrPreparation, normalizeSigningContract, assertPreparationContractDelta }

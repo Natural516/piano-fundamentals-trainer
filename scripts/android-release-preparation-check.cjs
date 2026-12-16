@@ -55,33 +55,36 @@ console.log('PASS real old Bocchi 1.0.0 definition uses standard Interval fallba
 const paths = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean)
 const documents = new Map(paths.filter(p => p.endsWith('.md')).map(p => [p, read(p)]))
 const publicSource = {paths, documents}
-assert.equal(assertPublicReleaseFacts(publicSource, '18', '1.8.0'), 12)
+assert.equal(assertPublicReleaseFacts(publicSource, '18', '1.8.0'), 14)
 const stableScreenshots = [
-  'docs/screenshots/android-v1.7.1-home.png',
+  'docs/screenshots/android-v1.8.0-home.png',
+  'docs/screenshots/android-v1.8.0-library.png',
   'docs/screenshots/android-v1.7.1-sight-reading.png',
   'docs/screenshots/android-v1.7.1-chord-practice.png',
   'docs/screenshots/android-v1.7.1-interval-practice.png',
   'docs/screenshots/android-v1.7.2-sight-report.png',
   'docs/screenshots/android-v1.7.2-sight-analysis.png'
 ]
-const stableEnglishScreenshots = stableScreenshots.map(file => file.replace(/android-(v1\.7\.[12])-/, 'android-$1-en-'))
+const stableEnglishScreenshots = stableScreenshots.map(file => file.replace(/android-(v1\.(?:7\.[12]|8\.0))-/, 'android-$1-en-'))
 const readme = documents.get('README.md').replaceAll('\r\n', '\n')
 const screenshotReferences = [...new Set(readme.match(/docs\/screenshots\/[^)\s"'<>]+\.png/g) ?? [])]
 assert.deepEqual(screenshotReferences.slice().sort(), [...stableScreenshots, ...stableEnglishScreenshots].sort())
-assert.equal(screenshotReferences.filter(file => stableScreenshots.includes(file)).length, 6)
-assert.equal(screenshotReferences.filter(file => stableEnglishScreenshots.includes(file)).length, 6)
+assert.equal(screenshotReferences.filter(file => stableScreenshots.includes(file)).length, 7)
+assert.equal(screenshotReferences.filter(file => stableEnglishScreenshots.includes(file)).length, 7)
 assert.ok(readme.includes('**Android 1.7.1 正式应用**'))
 assert.ok(readme.includes('**Android 1.7.1 production app**'))
 assert.ok(readme.includes('**Android 1.7.2 正式应用**'))
 assert.ok(readme.includes('**Android 1.7.2 production app**'))
+assert.ok(readme.includes('**Android 1.8.0 正式应用**'))
+assert.ok(readme.includes('**Android 1.8.0 production app**'))
 assert.doesNotMatch(readme, /Development preview:|android-development-en-|android-v1\.6\.0-/)
-console.log('PASS exact screenshot paths: 6 Production Chinese + 6 Production English = 12, honest 1.7.1 Home and practice pages / 1.7.2 report and analysis attribution')
+console.log('PASS exact screenshot paths: 7 Production Chinese + 7 Production English = 14, 1.8.0 Home and library / 1.7.1 exercises / 1.7.2 report and analysis attribution')
 
 const stableFact = '\nAndroid 1.8.0\n'
 assert.ok(readme.includes(stableFact), 'negative fixtures must mutate the actual stable release fact')
 const withReadme = source => ({paths, documents: new Map(documents).set('README.md', source)})
 for (const formatted of ['\nAndroid `1.8.0`\n', '\n**Android 1.8.0**\n']) {
-  assert.equal(assertPublicReleaseFacts(withReadme(readme.replace(stableFact, formatted)), '18', '1.8.0'), 12)
+  assert.equal(assertPublicReleaseFacts(withReadme(readme.replace(stableFact, formatted)), '18', '1.8.0'), 14)
 }
 for (const invalid of [
   '\nAndroid 1.7.1\n',
